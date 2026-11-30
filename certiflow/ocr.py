@@ -153,12 +153,21 @@ def jpeg_bytes(im: Image.Image, max_side: int = 1600, quality: int = 85) -> byte
 
 
 def crop_norm(im: Image.Image, bbox_1000: list[int], pad: int = 15, scale: float = 2.0) -> Image.Image:
-    """Crop a 0-1000 normalised box (with padding) and upscale for a re-read."""
-    x0, y0, x1, y1 = bbox_1000
+    """Crop a 0-1000 normalised box (with padding) and upscale for a re-read.
+
+    The box comes from the model: corners may be swapped or outside the page, so they are put in order and
+    kept inside the image (never an empty crop)."""
+    x0, x1 = sorted(float(v) for v in (bbox_1000[0], bbox_1000[2]))
+    y0, y1 = sorted(float(v) for v in (bbox_1000[1], bbox_1000[3]))
     W, H = im.size
-    box = (max(0, int((x0 - pad) * W / 1000)), max(0, int((y0 - pad) * H / 1000)),
-           min(W, int((x1 + pad) * W / 1000)), min(H, int((y1 + pad) * H / 1000)))
-    c = im.crop(box)
+
+    def span(a: float, b: float, size: int) -> tuple[int, int]:
+        lo = min(max(0, int((a - pad) * size / 1000)), size - 1)
+        hi = min(max(lo + 1, int((b + pad) * size / 1000)), size)
+        return lo, hi
+
+    (l, r), (t, b) = span(x0, x1, W), span(y0, y1, H)
+    c = im.crop((l, t, r, b))
     if scale != 1.0:
         c = c.resize((max(1, int(c.width * scale)), max(1, int(c.height * scale))), Image.LANCZOS)
     return c

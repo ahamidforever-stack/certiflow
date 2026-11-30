@@ -148,10 +148,11 @@ def _bbox(raw: Optional[list[int]]) -> Optional[list[float]]:
 
 def _zoom_uncertain(ctx: AgentContext, scan: PageScan, out: IntakePageOut, blocks: list[Block]) -> None:
     for reg in out.uncertain_regions[:12]:
-        if not (0 <= reg.block_index < len(blocks)) or len(reg.bbox) != 4:
-            continue
+        box = _bbox(reg.bbox)
+        if not (0 <= reg.block_index < len(blocks)) or box is None:
+            continue    # a bad box from the model only skips this re-read, never fails the job
         b = blocks[reg.block_index]
-        crop = crop_norm(scan.image, reg.bbox)
+        crop = crop_norm(scan.image, box)
         try:
             z = call_agent(ctx, "intake_zoom", ZoomOut, {"block_type": b.type.value, "current_reading": b.source_text,
                                                          "why_uncertain": reg.reason},
