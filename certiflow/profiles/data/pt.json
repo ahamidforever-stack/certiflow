@@ -20,5 +20,15 @@
     "unreadable_covered_by_stamp": "// ilegível, coberto pelo carimbo //",
     "unreadable_truncated": "// texto truncado no original //",
     "repeated_notes_heading": "Carimbos e assinaturas constantes de todas as páginas"
-  }
+  },
+  "negation_words": [
+    "não",
+    "nunca",
+    "nenhum",
+    "nenhuma",
+    "sem",
+    "salvo",
+    "exceto",
+    "nem"
+  ]
 }

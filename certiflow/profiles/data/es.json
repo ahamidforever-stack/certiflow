@@ -20,5 +20,16 @@
     "unreadable_covered_by_stamp": "// ilegible, cubierto por el sello //",
     "unreadable_truncated": "// texto truncado en el original //",
     "repeated_notes_heading": "Sellos y firmas que figuran en todas las páginas"
-  }
+  },
+  "negation_words": [
+    "no",
+    "nunca",
+    "ningún",
+    "ninguna",
+    "ninguno",
+    "sin",
+    "salvo",
+    "excepto",
+    "ni"
+  ]
 }

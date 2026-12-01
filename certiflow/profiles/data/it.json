@@ -20,5 +20,16 @@
     "unreadable_covered_by_stamp": "// illeggibile, coperto dal timbro //",
     "unreadable_truncated": "// testo troncato nell'originale //",
     "repeated_notes_heading": "Timbri e firme presenti su tutte le pagine"
-  }
+  },
+  "negation_words": [
+    "non",
+    "mai",
+    "nessun",
+    "nessuna",
+    "nessuno",
+    "senza",
+    "tranne",
+    "salvo",
+    "né"
+  ]
 }

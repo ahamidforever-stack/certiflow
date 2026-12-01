@@ -21,5 +21,16 @@
     "unreadable_covered_by_stamp": "// illisible, recouvert par le cachet //",
     "unreadable_truncated": "// texte tronqué dans l'original //",
     "repeated_notes_heading": "Cachets et signatures figurant sur toutes les pages"
-  }
+  },
+  "negation_words": [
+    "ne",
+    "pas",
+    "non",
+    "jamais",
+    "aucun",
+    "aucune",
+    "sans",
+    "sauf",
+    "ni"
+  ]
 }

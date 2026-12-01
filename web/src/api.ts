@@ -4,12 +4,12 @@ export interface User { id: number; username: string; name: string; role: Role; 
 export interface Language { code: string; name: string; native: string; direction: "ltr" | "rtl" }
 export interface StampOption { choice: "certified" | "office"; label: string; name?: string; available: boolean; image?: string; reason?: string }
 export interface JobDoc { key: string; title: string; filename: string; source_language: string; target_language: string;
-  stage?: string; blocks?: number; open_flags?: Record<string, number> }
+  stage?: string; blocks?: number; open_flags?: Record<string, number>; decisions?: number }
 export interface JobFile { name: string; size: number; kind: string }
 export interface Job { id: string; title: string; created_at: string; status: string; stage: string;
   source_language: string; target_language: string; stamp: string; cost_usd: number; error: string | null;
   documents_count: number; client?: string | null; keep?: boolean; purged_at?: string | null; documents?: JobDoc[]; files?: JobFile[]; approved_at?: string | null;
-  page_order?: string; document_type?: string | null; notes?: string | null;
+  page_order?: string; document_type?: string | null; notes?: string | null; may_approve?: boolean;
   cost_by_agent?: Record<string, { calls: number; cost_usd: number; input_tokens: number; output_tokens: number }> }
 export interface GlossaryItem { source: string; target: string; kind: string; confirmed?: boolean; remembered?: boolean }
 export interface MemoryClient { client: string; terms: number; updated_at: string | null; pairs: { source: string; target: string; terms: number }[] }
@@ -131,7 +131,7 @@ export const api = {
   memoryUpdate: (id: number, target: string, kind: string) => req<MemoryTerm>("PUT", `/api/glossary-memory/terms/${id}`, { target, kind }),
   memoryDelete: (id: number) => req<{ ok: boolean }>("DELETE", `/api/glossary-memory/terms/${id}`),
   confirmGlossary: (id: string, items: GlossaryItem[]) => req("POST", `/api/jobs/${id}/glossary/confirm`, { items }),
-  documentModel: (id: string, key: string) => req<{ stage: string; model: DocModel }>("GET", `/api/jobs/${id}/documents/${key}`),
+  documentModel: (id: string, key: string) => req<{ stage: string; model: DocModel; summary?: QualitySummary }>("GET", `/api/jobs/${id}/documents/${key}`),
   approve: (id: string, note?: string) => req("POST", `/api/jobs/${id}/approve`, { note }),
   retry: (id: string) => req("POST", `/api/jobs/${id}/retry`),
   // review editor (Phase 4)
@@ -139,8 +139,15 @@ export const api = {
     req<ReviewResult>("PUT", `/api/jobs/${id}/documents/${key}/blocks/${encodeURIComponent(block)}`, body),
   decideChange: (id: string, key: string, block: string, index: number, decision: "accept" | "reject") =>
     req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/blocks/${encodeURIComponent(block)}/changes/${index}/${decision}`),
-  resolveFlag: (id: string, key: string, block: string, index: number, comment: string) =>
-    req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/blocks/${encodeURIComponent(block)}/flags/${index}/resolve`, { comment }),
+  resolveFlag: (id: string, key: string, block: string, index: number, comment: string, outcome: "accepted_as_is" | "not_an_error" = "accepted_as_is") =>
+    req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/blocks/${encodeURIComponent(block)}/flags/${index}/resolve`, { comment, outcome }),
+  decideIssueGroup: (id: string, key: string, group: string, decision: "not_an_error" | "accepted_as_is", reason: string) =>
+    req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/issues/decide`, { group, decision, reason }),
+  decideChangeGroup: (id: string, key: string, group: string, decision: "accept" | "reject") =>
+    req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/changes/decide`, { group, decision }),
+  resolveAll: (id: string, key: string, reason = "") =>
+    req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/resolve-all`, { reason }),
+  reportActivity: (id: string, clicks: number) => req<{ ok: boolean }>("POST", `/api/jobs/${id}/activity`, { clicks }),
   rerun: (id: string, key: string, agent: string, blocks: string[], instruction: string) =>
     req<{ ok: boolean }>("POST", `/api/jobs/${id}/documents/${key}/rerun`, { agent, blocks, instruction }),
   assist: (id: string, key: string, block: string, question: string) =>
@@ -149,8 +156,9 @@ export const api = {
   pageImage: (id: string, key: string, n: number) => `/api/jobs/${id}/documents/${key}/pages/${n}.png`,
 };
 
+export type FlagOutcome = "fixed" | "auto_resolved" | "not_an_error" | "accepted_as_is" | "superseded";
 export interface DocFlag { code: string; severity: string; message?: string; agent?: string; resolved?: boolean;
-  resolved_by?: string; resolution?: string }
+  resolved_by?: string; resolution?: string; outcome?: FlagOutcome | null }
 export interface DocHistory { at?: string; actor: string; field?: string; old?: string | null; new?: string | null; reason?: string;
   review?: "accepted" | "rejected" | null; reviewed_by?: string }
 export interface DocCell { source_text?: string; translated_text?: string; header?: boolean; colspan?: number; blocks?: unknown[] }
@@ -159,7 +167,14 @@ export interface DocBlock { id: string; type: string; source_page?: number; bbox
   flags?: DocFlag[]; history?: DocHistory[]; status?: string; multilingual_duplicate?: boolean }
 export interface DocModel { title: string; source_language: string; target_language: string; blocks: DocBlock[];
   pages?: { number: number }[] }
-export interface ReviewResult { stage: string; model: DocModel; open_blockers: string[] }
+// Exception-based review (Phase 7.2): findings grouped into blockers, decisions and information.
+export interface IssueGroup { key: string; tier: "blocker" | "decision" | "info"; code: string; agent?: string; severity: string;
+  count: number; blocks: string[]; pages: number[]; message: string }
+export interface ChangeGroup { key: string; actor: string; category: string; count: number; blocks: string[]; reasons: string[] }
+export interface QualitySummary { blocks: number; blockers: IssueGroup[]; decisions: IssueGroup[]; info: IssueGroup[];
+  changes: ChangeGroup[]; done: { corrected_automatically: number; auto_resolved: number; fixed: number;
+    changes_accepted_automatically: number; overridden: number } }
+export interface ReviewResult { stage: string; model: DocModel; open_blockers: string[]; summary?: QualitySummary }
 export interface AuditRecord { kind: string; at?: string; by?: string | null; agent?: string; stage?: string; status?: string;
   document?: string; block?: string; blocks?: string[] | number; action?: string; model?: string; prompt_version?: string;
   usage?: { input_tokens?: number; output_tokens?: number }; cost_usd?: number; latency_s?: number; error?: string | null;

@@ -165,6 +165,21 @@ class AdminEvent(Base):
     data: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class Approval(Base):
+    """A certified translator's approval of one document, bound to the exact content approved (Phase 7).
+
+    ``content_sha256`` is ``pipeline.job.content_hash`` of the document at approval. Release refuses a document whose
+    content no longer matches; a review change after approval marks the approval superseded."""
+    __tablename__ = "approvals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    doc_key: Mapped[str] = mapped_column(String(10))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    approved_by: Mapped[str] = mapped_column(String(80))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 ROLES = ("admin", "certified_translator", "reviewer")
 
 

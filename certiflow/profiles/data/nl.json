@@ -20,5 +20,13 @@
     "unreadable_covered_by_stamp": "// onleesbaar, bedekt door stempel //",
     "unreadable_truncated": "// tekst afgebroken in het origineel //",
     "repeated_notes_heading": "Stempels en handtekeningen op alle pagina's"
-  }
+  },
+  "negation_words": [
+    "niet",
+    "geen",
+    "nooit",
+    "zonder",
+    "behalve",
+    "noch"
+  ]
 }

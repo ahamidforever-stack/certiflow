@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCheck, FileText, Keyboard, ListChecks, Lock, PanelRightClose, PanelRightOpen, RotateCw, Save, Sparkles, X } from "lucide-react";
-import { api, type DocBlock, type DocModel, type Job, type Language, type ReviewResult } from "../api";
+import { ArrowLeft, FileText, Keyboard, ListChecks, Lock, PanelRightClose, PanelRightOpen, RotateCw, Save, Sparkles, X } from "lucide-react";
+import { api, type DocBlock, type DocModel, type Job, type Language, type QualitySummary, type ReviewResult } from "../api";
 import { useI18n } from "../i18n";
 import { cn } from "../lib/cn";
 import { SealRing } from "../components/Seal";
 import { progressOf } from "../lib/jobs";
 import { BlockRow } from "../components/review/BlockRow";
 import SourcePane from "../components/review/SourcePane";
-import Checklist from "../components/review/Checklist";
+import Summary from "../components/review/Summary";
 import Helper, { type Turn } from "../components/review/Helper";
 import { RerunDialog, ShortcutsDialog } from "../components/review/Dialogs";
 import { isTyping, needsLook, openFlags, pendingChanges, type Draft, type Filter, type SaveState } from "../components/review/helpers";
@@ -40,6 +40,7 @@ export default function Review() {
   const wide = useMedia("(min-width: 1024px)");
   const [job, setJob] = useState<Job | null>(null);
   const [model, setModel] = useState<DocModel | null>(null);
+  const [summary, setSummary] = useState<QualitySummary | null>(null);
   const [langs, setLangs] = useState<Language[]>([]);
   const [loadErr, setLoadErr] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -65,7 +66,7 @@ export default function Review() {
   const load = useCallback(() => {
     setLoadErr("");
     Promise.all([api.job(id), api.documentModel(id, doc), api.languages()])
-      .then(([j, m, l]) => { setJob(j); setModel(m.model); setLangs(l); })
+      .then(([j, m, l]) => { setJob(j); setModel(m.model); setSummary(m.summary ?? null); setLangs(l); })
       .catch((e) => setLoadErr(e.message));
   }, [id, doc]);
   useEffect(() => { setDrafts({}); setSave("saved"); setSelected(null); setTurnsState({}); load(); }, [load]);
@@ -87,7 +88,7 @@ export default function Review() {
     if (j.status === "reworking") return;
     setBusyIds(new Set());
     if (j.error) toast.error(j.error);
-    return api.documentModel(id, doc).then((m) => setModel(m.model));
+    return api.documentModel(id, doc).then((m) => { setModel(m.model); setSummary(m.summary ?? null); });
   });
   useEffect(() => {
     if (!reworking) return;
@@ -106,7 +107,7 @@ export default function Review() {
 
   const apply = (p: Promise<ReviewResult>) => {
     setSave("saving");
-    return p.then((r) => { setModel(r.model); setSave(Object.keys(drafts).length > 1 ? "dirty" : "saved"); return true; })
+    return p.then((r) => { setModel(r.model); if (r.summary) setSummary(r.summary); setSave(Object.keys(drafts).length > 1 ? "dirty" : "saved"); return true; })
       .catch((e) => { toast.error(e.message); setSave("error"); return false; });
   };
 
@@ -127,6 +128,25 @@ export default function Review() {
     apply(api.decideChange(id, doc, b.id, i, d)).then((ok) => { if (ok) toast.success(t(d === "accept" ? "edToastAccepted" : "edToastRejected")); });
   const resolve = (b: DocBlock, i: number, c: string) =>
     apply(api.resolveFlag(id, doc, b.id, i, c)).then((ok) => { if (ok) toast.success(t("edToastResolved")); });
+  const decideGroup = (group: string, decision: "not_an_error" | "accepted_as_is", reason: string) =>
+    apply(api.decideIssueGroup(id, doc, group, decision, reason)).then((ok) => { if (ok) toast.success(t("qsToastDecided")); return ok; });
+  const decideChanges = (group: string, decision: "accept" | "reject") =>
+    apply(api.decideChangeGroup(id, doc, group, decision)).then((ok) => { if (ok) toast.success(t(decision === "accept" ? "edToastAccepted" : "edToastRejected")); return ok; });
+
+  const resolveAll = () =>
+    apply(api.resolveAll(id, doc)).then((ok) => { if (ok) toast.success(t("qsToastResolvedAll")); return ok; });
+
+  // Workload metric (numbers only): review-screen actions, reported every minute and when leaving.
+  const clicks = useRef(0);
+  useEffect(() => {
+    const count = (e: Event) => { if ((e.target as HTMLElement | null)?.closest?.("button, a, [role=tab]")) clicks.current++; };
+    const flush = () => { const n = clicks.current; if (!n) return; clicks.current = 0; api.reportActivity(id, n).catch(() => { clicks.current += n; }); };
+    document.addEventListener("click", count, true);
+    const h = window.setInterval(flush, 60_000);
+    const hide = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => { document.removeEventListener("click", count, true); document.removeEventListener("visibilitychange", hide); window.clearInterval(h); flush(); };
+  }, [id]);
 
   const setDraft = (b: DocBlock, patch: Draft) => {
     setDrafts((x) => ({ ...x, [b.id]: { ...x[b.id], ...patch, cells: { ...x[b.id]?.cells, ...patch.cells } } }));
@@ -134,11 +154,6 @@ export default function Review() {
   };
 
   const blocks = useMemo(() => (model?.blocks ?? []).filter((b) => b.type !== "page_break"), [model]);
-  const pending = useMemo(() => blocks.flatMap((b) => pendingChanges(b).map((c) => ({ b, ...c }))), [blocks]);
-  const acceptAll = async () => {
-    for (const c of pending) if (!(await apply(api.decideChange(id, doc, c.b.id, c.i, "accept")))) return;
-    toast.success(t("edToastAccepted"));
-  };
   const pages = useMemo(() => {
     const n = new Set<number>((model?.pages ?? []).map((p) => p.number));
     for (const b of model?.blocks ?? []) if (b.source_page) n.add(b.source_page);
@@ -240,7 +255,8 @@ export default function Review() {
       </div>
       <div className="min-h-0 flex-1">
         {sideTab === "list"
-          ? <Checklist jobId={id} blocks={blocks} editable={!!editable} dirtyIds={dirtyIds} selected={selected} onJump={(x) => focus(x, "list")} />
+          ? <Summary jobId={id} summary={summary} blocks={blocks} editable={!!editable} dirtyIds={dirtyIds} selected={selected}
+              onJump={(x) => focus(x, "list")} onDecide={decideGroup} onChanges={decideChanges} onResolveAll={resolveAll} />
           : <Helper ref={helperInput} jobId={id} doc={doc} block={selBlock} tDir={tDir} tLang={model.target_language} editable={!!editable}
               turns={selected ? turns[selected] ?? [] : []}
               setTurns={(bid, fn) => setTurnsState((m) => ({ ...m, [bid]: fn(m[bid] ?? []) }))}
@@ -351,9 +367,6 @@ export default function Review() {
         <div className="ms-auto flex items-center gap-1.5">
           <SaveBadge state={save} />
           {blockersN > 0 && <span className="hidden rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 2xl:inline">{t("rvBlockersOpen", { n: blockersN })}</span>}
-          {editable && pending.length > 0 && (
-            <button className="btn-ghost btn-sm" onClick={acceptAll} disabled={save === "saving"} title={t("rvAcceptAll")} aria-label={t("rvAcceptAll")}><CheckCheck className="h-3.5 w-3.5" /><span className="hidden xl:inline">{t("rvAcceptAll")}</span></button>
-          )}
           {editable && (
             <a className={cn("btn-ghost btn-sm", dirty && "pointer-events-none opacity-40")} aria-disabled={dirty}
               href={`/api/jobs/${id}/documents/${doc}/preview.pdf`} target="_blank" rel="noopener"
@@ -390,7 +403,8 @@ export default function Review() {
               <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
                 className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-medium transition", view === v ? "bg-slate-100 text-slate-900" : "text-slate-500")}>
                 {v === "list" && <ListChecks className="h-4 w-4" />}{t(k)}
-                {v === "list" && counts.issues + counts.changes > 0 && <span className="rounded-full bg-red-50 px-1.5 text-[11px] text-red-700">{counts.issues + counts.changes}</span>}
+                {v === "list" && !!summary && summary.blockers.length + summary.decisions.length + summary.changes.length > 0 &&
+                  <span className="rounded-full bg-red-50 px-1.5 text-[11px] text-red-700"><bdi>{summary.blockers.length + summary.decisions.length + summary.changes.length}</bdi></span>}
               </button>
             ))}
           </div>

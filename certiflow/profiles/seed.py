@@ -140,9 +140,115 @@ P = [
 ]
 
 
+# Words that turn a statement negative or into an exception. A change that adds or removes one is never accepted
+# automatically in review (Phase 7). Languages without a list fall back to a stricter similarity rule.
+NEGATION = {
+ "ar": [
+  "لا",
+  "لم",
+  "لن",
+  "ليس",
+  "ليست",
+  "غير",
+  "عدم",
+  "دون",
+  "بدون",
+  "إلا",
+  "ما عدا",
+  "سوى"
+ ],
+ "en": [
+  "not",
+  "no",
+  "never",
+  "none",
+  "nor",
+  "neither",
+  "without",
+  "except",
+  "unless",
+  "cannot",
+  "n't"
+ ],
+ "fr": [
+  "ne",
+  "pas",
+  "non",
+  "jamais",
+  "aucun",
+  "aucune",
+  "sans",
+  "sauf",
+  "ni"
+ ],
+ "de": [
+  "nicht",
+  "kein",
+  "keine",
+  "keinen",
+  "keinem",
+  "keiner",
+  "nie",
+  "niemals",
+  "ohne",
+  "außer",
+  "weder"
+ ],
+ "es": [
+  "no",
+  "nunca",
+  "ningún",
+  "ninguna",
+  "ninguno",
+  "sin",
+  "salvo",
+  "excepto",
+  "ni"
+ ],
+ "it": [
+  "non",
+  "mai",
+  "nessun",
+  "nessuna",
+  "nessuno",
+  "senza",
+  "tranne",
+  "salvo",
+  "né"
+ ],
+ "pt": [
+  "não",
+  "nunca",
+  "nenhum",
+  "nenhuma",
+  "sem",
+  "salvo",
+  "exceto",
+  "nem"
+ ],
+ "nl": [
+  "niet",
+  "geen",
+  "nooit",
+  "zonder",
+  "behalve",
+  "noch"
+ ],
+ "ru": [
+  "не",
+  "нет",
+  "ни",
+  "никогда",
+  "без",
+  "кроме"
+ ]
+}
+
+
 def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     for p in P:
+        p = {**p, **({"negation_words": NEGATION[p["code"]]} if p["code"] in NEGATION else {})}
         (DATA_DIR / f"{p['code']}.json").write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", "utf-8")
     pairs = DATA_DIR / "pairs.json"
     if not pairs.exists():

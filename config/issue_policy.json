@@ -1,0 +1,26 @@
+{
+  "_comment": "Exception-based review (Phase 7.2, docs/evolution/09). Tier: blocker | decision | info. A blocker-severity finding is always a blocker, whatever the tier says. Group: \"page\" = one decision per page, \"code\" = one per check; default = per check and value (blockers always), so one click never covers different values of a blocker. No language in here: per-language words live in the language profiles.",
+  "codes": {
+    "missing_translation":      {"tier": "blocker"},
+    "not_translated":           {"tier": "blocker"},
+    "table_shape":              {"tier": "blocker"},
+    "number_mismatch":          {"tier": "blocker"},
+    "figure_added":             {"tier": "blocker"},
+    "identifier_changed":       {"tier": "blocker"},
+    "validation_failed":        {"tier": "blocker"},
+    "leftover_source_script":   {"tier": "decision", "group": "code"},
+    "empty_brackets":           {"tier": "decision", "group": "code"},
+    "unbalanced_note_marks":    {"tier": "decision", "group": "code"},
+    "low_confidence":           {"tier": "decision", "group": "page"},
+    "illegible":                {"tier": "decision", "group": "page"},
+    "space_before_punctuation": {"tier": "info", "autofix": true, "group": "code"},
+    "doubled_punctuation":      {"tier": "info", "autofix": true, "group": "code"},
+    "covered_by_stamp":         {"tier": "info", "group": "page"}
+  },
+  "model_default_tier": {"blocker": "blocker", "major": "decision", "minor": "info", "info": "info"},
+  "model_duplicates_of_automated": ["number_mismatch", "figure_mismatch", "figures_mismatch", "date_mismatch",
+                                    "amount_mismatch", "id_mismatch", "identifier_mismatch", "identifier_changed",
+                                    "missing_translation", "figure_added", "added_figure", "missing_figure"],
+  "material_change": {"material_categories": ["accuracy", "omission"], "min_similarity": 0.6,
+                      "min_similarity_without_negation_list": 0.85}
+}

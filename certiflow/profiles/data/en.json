@@ -18,5 +18,18 @@
     "unreadable_covered_by_stamp": "// unclear, covered by stamp //",
     "unreadable_truncated": "// text truncated in the original //",
     "repeated_notes_heading": "Stamps and signatures appearing on all pages"
-  }
+  },
+  "negation_words": [
+    "not",
+    "no",
+    "never",
+    "none",
+    "nor",
+    "neither",
+    "without",
+    "except",
+    "unless",
+    "cannot",
+    "n't"
+  ]
 }

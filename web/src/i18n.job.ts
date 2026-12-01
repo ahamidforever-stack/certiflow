@@ -18,6 +18,9 @@ export const jobEn = {
   jvCost: "Cost", jvJobId: "Job number", jvDocType: "Document type", jvPair: "Languages", jvStamp: "Stamp", jvCreated: "Created",
   jvDocuments: "Documents", jvReleasing: "Applying the stamp and signature and building the Word and PDF files.",
   jvKindPdf: "Stamped PDF", jvKindDocx: "Word document", jvKindZip: "All files (ZIP)", jvKindTxt: "Text",
+  jvOnlyStampOwner: "Only the owner of the personal certified stamp can approve this job.", jvDecisionsN: "{n} open decision(s)",
+  apOpenDecisions: "{n} item(s) still need a decision. I have seen them and approve the text as it is.",
+  apVersionBound: "Your approval covers this exact text; any later change cancels it.",
 };
 
 export const jobAr: typeof jobEn = {
@@ -39,4 +42,7 @@ export const jobAr: typeof jobEn = {
   jvCost: "التكلفة", jvJobId: "رقم المهمة", jvDocType: "نوع المستند", jvPair: "اللغتان", jvStamp: "الختم", jvCreated: "أُنشئت",
   jvDocuments: "المستندات", jvReleasing: "جارٍ وضع الختم والتوقيع وإعداد ملفي Word وPDF.",
   jvKindPdf: "ملف PDF مختوم", jvKindDocx: "مستند Word", jvKindZip: "كل الملفات (ZIP)", jvKindTxt: "نص",
+  jvOnlyStampOwner: "لا يعتمد هذه المهمة إلا صاحب الختم المعتمد الشخصي.", jvDecisionsN: "{n} من القرارات المفتوحة",
+  apOpenDecisions: "ما زال {n} من البنود بحاجة إلى قرار. اطّلعت عليها وأعتمد النص كما هو.",
+  apVersionBound: "يشمل اعتمادك هذا النص بعينه، وأي تغيير لاحق يلغيه.",
 };

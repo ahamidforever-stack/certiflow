@@ -34,7 +34,7 @@ from . import runner
 from .auth import COOKIE, hash_password, make_token, read_token, verify_dummy, verify_password
 from .config import WebConfig, get_config, set_config
 from .db import Job as JobRow
-from .db import (ROLES, AdminEvent, ClientMember, ClientTerm, JobDocument, JobEvent, LoginAttempt, User, UserSession, aware, revoke_sessions,
+from .db import (ROLES, AdminEvent, Approval, ClientMember, ClientTerm, JobDocument, JobEvent, LoginAttempt, User, UserSession, aware, revoke_sessions,
                  client_key, session_factory, user_by_username, utcnow)
 
 SOURCE_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".docx", ".doc", ".odt", ".rtf"}
@@ -135,6 +135,26 @@ class BlockEditIn(BaseModel):
 
 class ResolveIn(BaseModel):
     comment: str = ""
+    outcome: str = "accepted_as_is"         # or "not_an_error" (a human override; never recorded as "fixed")
+
+
+class GroupDecisionIn(BaseModel):
+    group: str
+    decision: str                           # not_an_error | accepted_as_is
+    reason: str = ""
+
+
+class ResolveAllIn(BaseModel):
+    reason: str = ""                        # optional; stored on each finding, never in the audit
+
+
+class ChangeGroupIn(BaseModel):
+    group: str                              # "<agent>:<category>"
+    decision: str                           # accept | reject
+
+
+class ActivityIn(BaseModel):
+    clicks: int = 0                         # review-screen actions since the last report (numbers only)
 
 
 class RerunIn(BaseModel):
@@ -938,6 +958,7 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
         with Session() as s:
             row = _job_for(s, job_id, u)
             out = _job_out(row)
+            out["may_approve"] = _may_approve(row, u)
         jd = runner.job_dir(cfg, job_id)
         if (jd / "job.json").exists():
             job = Job(jd, None)
@@ -945,7 +966,7 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
             for d in out["documents"]:
                 info = st["documents"].get(d["key"], {})
                 d.update(stage=info.get("stage", "queued"), blocks=info.get("blocks", 0),
-                         open_flags=info.get("open_flags", {}))
+                         open_flags=info.get("open_flags", {}), decisions=info.get("decisions", 0))
             out["cost_by_agent"] = st["cost"]
             # files appear only after the release passed verification (never a half-built release)
             out["files"] = _released_files(jd) if out["status"] == "released" else []
@@ -1145,8 +1166,18 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
         for stage in ("reviewed", "formatted", "qa", "proofread", "translated", "intake"):
             p = docs / f"{doc_key}.{stage}.json"
             if p.exists():
-                return {"stage": stage, "model": json.loads(p.read_text("utf-8"))}
+                data = json.loads(p.read_text("utf-8"))
+                out = {"stage": stage, "model": data}
+                if stage in REVIEW_STAGES:
+                    from ..model import Document
+                    out["summary"] = _summary(Document.model_validate(data))
+                return out
         raise HTTPException(404, "document not processed yet")
+
+    def _summary(doc) -> dict:
+        from .. import issues
+        from ..profiles import get_profile
+        return issues.summary(doc, get_profile(doc.target_language).negation_words)
 
 
     @app.get("/api/jobs/{job_id}/audit")
@@ -1226,11 +1257,42 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
             tmp.replace(docs / f"{doc_key}.reviewed.json")
             if audit:
                 from ..agents.base import AuditLog
-                AuditLog(runner.job_dir(cfg, job_id) / "audit.jsonl").record(
-                    {"at": datetime.now(timezone.utc).isoformat(), "job": job_id, "document": doc_key,
-                     "by": u.username, **audit})
+                log = AuditLog(runner.job_dir(cfg, job_id) / "audit.jsonl")
+                log.record({"at": datetime.now(timezone.utc).isoformat(), "job": job_id, "document": doc_key,
+                            "by": u.username, **audit})
+                if audit.get("changed_text"):
+                    _supersede(job_id, doc_key, log)
         return {"stage": "reviewed", "model": json.loads(doc.model_dump_json(exclude_defaults=True)),
-                "open_blockers": rv.open_blockers(doc)}
+                "open_blockers": rv.open_blockers(doc), "summary": _summary(doc)}
+
+    def _supersede(job_id: str, doc_key: str, log) -> None:
+        """A text change after an approval cancels it: the release would refuse it anyway (content hash)."""
+        with Session() as s:
+            rows = s.scalars(select(Approval).where(Approval.job_id == job_id, Approval.doc_key == doc_key,
+                                                    Approval.superseded.is_(False))).all()
+            for a in rows:
+                a.superseded = True
+            if rows:
+                s.add(JobEvent(job_id=job_id, kind="approval_superseded", data={"document": doc_key}))
+                log.record({"kind": "approval_superseded", "at": datetime.now(timezone.utc).isoformat(),
+                            "job": job_id, "document": doc_key})
+            s.commit()
+
+    def _revalidate(doc, block_id: str) -> None:
+        """Re-run the deterministic checks on a changed block. If they cannot run, the block gets a blocker
+        (fail closed) so approval stays refused until they can."""
+        from .. import validation
+        from ..model import Flag, Severity
+        from ..settings import load
+        if not load().pipeline.revalidate_on_edit:
+            return
+        b = rv.block(doc, block_id)
+        b.flags = [f for f in b.flags if f.code != "validation_failed" or f.resolved]
+        try:
+            validation.run(doc, {block_id})
+        except validation.ValidationFailed as e:
+            b.flags.append(Flag(code="validation_failed", severity=Severity.blocker, message=str(e),
+                                agent=validation.AUTO_AGENT, rule="validation"))
 
     @app.put("/api/jobs/{job_id}/documents/{doc_key}/blocks/{block_id}")
     def edit_block(job_id: str, doc_key: str, block_id: str, body: BlockEditIn,
@@ -1238,7 +1300,10 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
         def fn(doc):
             cells = [(c.row, c.col, c.text) for c in body.cells or []]
             added = rv.edit_block(doc, block_id, u.username, text=body.text, cells=cells, reason=body.reason)
-            return {"kind": "review_edit", "block": block_id, "field": [h.field for h in added]} if added else None
+            if not added:
+                return None
+            _revalidate(doc, block_id)
+            return {"kind": "review_edit", "block": block_id, "field": [h.field for h in added], "changed_text": True}
         return _review(job_id, doc_key, u, fn)
 
     @app.post("/api/jobs/{job_id}/documents/{doc_key}/blocks/{block_id}/changes/{index}/{decision}")
@@ -1249,16 +1314,82 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
 
         def fn(doc):
             rv.decide_change(doc, block_id, index, u.username, accept=decision == "accept")
-            return {"kind": "review_change", "block": block_id, "index": index, "action": decision}
+            _revalidate(doc, block_id)
+            return {"kind": "review_change", "block": block_id, "index": index, "action": decision,
+                    "changed_text": decision == "reject"}
         return _review(job_id, doc_key, u, fn)
 
     @app.post("/api/jobs/{job_id}/documents/{doc_key}/blocks/{block_id}/flags/{index}/resolve")
     def resolve_flag(job_id: str, doc_key: str, block_id: str, index: int, body: ResolveIn,
                      u: User = Depends(current_user), _=Depends(csrf)):
         def fn(doc):
-            rv.resolve_flag(doc, block_id, index, u.username, body.comment)
-            return {"kind": "review_flag", "block": block_id, "index": index, "action": "resolve"}
+            b = rv.block(doc, block_id)
+            if 0 <= index < len(b.flags) and b.flags[index].severity.value == "blocker":
+                _may_override_blocker(u)
+            rv.resolve_flag(doc, block_id, index, u.username, body.comment, body.outcome)
+            return {"kind": "review_flag", "block": block_id, "index": index, "action": body.outcome}
         return _review(job_id, doc_key, u, fn)
+
+    def _may_override_blocker(u: User) -> None:
+        if u.role not in ("certified_translator", "admin"):
+            raise HTTPException(403, "only a certified translator can close a blocker without fixing it")
+
+    @app.post("/api/jobs/{job_id}/documents/{doc_key}/issues/decide")
+    def decide_issue_group(job_id: str, doc_key: str, body: GroupDecisionIn, u: User = Depends(current_user),
+                           _=Depends(csrf)):
+        """One decision for a whole group of identical findings (Phase 7.2). Recorded per finding as an override."""
+        from .. import issues
+
+        def fn(doc):
+            members = [f for b in doc.blocks for f in b.flags if not f.resolved and issues.group_key(b, f) == body.group]
+            if any(f.severity.value == "blocker" for f in members):
+                _may_override_blocker(u)
+            try:
+                n = issues.decide_group(doc, body.group, u.username, body.decision, body.reason)
+            except issues.DecisionError as e:
+                raise rv.ReviewError(str(e))
+            return {"kind": "review_group", "group_code": body.group.split(":", 1)[0].split("@", 1)[0],
+                    "action": body.decision, "count": n}
+        return _review(job_id, doc_key, u, fn)
+
+    @app.post("/api/jobs/{job_id}/documents/{doc_key}/changes/decide")
+    def decide_change_group(job_id: str, doc_key: str, body: ChangeGroupIn, u: User = Depends(current_user),
+                            _=Depends(csrf)):
+        """Accept or reject all pending AI changes of one group (agent and category)."""
+        if body.decision not in ("accept", "reject"):
+            raise HTTPException(422, "decision must be accept or reject")
+
+        def fn(doc):
+            from ..issues import pending_changes
+            blocks = {b.id for b, _i, h in pending_changes(doc)
+                      if f"{h.actor}:{(h.reason or '').split(':', 1)[0].strip() or 'change'}" == body.group}
+            n = rv.decide_changes(doc, body.group, u.username, accept=body.decision == "accept")
+            for bid in blocks:
+                _revalidate(doc, bid)
+            return {"kind": "review_change_group", "group": body.group, "action": body.decision, "count": n,
+                    "changed_text": body.decision == "reject"}
+        return _review(job_id, doc_key, u, fn)
+
+    @app.post("/api/jobs/{job_id}/documents/{doc_key}/resolve-all")
+    def resolve_all(job_id: str, doc_key: str, body: ResolveAllIn, u: User = Depends(current_user),
+                    _=Depends(csrf)):
+        """Accept all pending AI changes and keep all open decision findings as they are, in one action.
+        Blockers are never included: each one still needs a fix or a certified translator's reason."""
+        def fn(doc):
+            changes, findings = rv.resolve_all(doc, u.username, body.reason)
+            return {"kind": "review_resolve_all", "changes": changes, "findings": findings}
+        return _review(job_id, doc_key, u, fn)
+
+    @app.post("/api/jobs/{job_id}/activity")
+    def review_activity(job_id: str, body: ActivityIn, u: User = Depends(current_user), _=Depends(csrf)):
+        """Interaction counter of the review screen (numbers only), for the workload metrics."""
+        clicks = max(0, min(int(body.clicks), 10_000))
+        with Session() as s:
+            _job_for(s, job_id, u)
+            if clicks:
+                s.add(JobEvent(job_id=job_id, kind="review_activity", data={"by": u.username, "clicks": clicks}))
+                s.commit()
+        return {"ok": True}
 
 
     @app.post("/api/jobs/{job_id}/documents/{doc_key}/rerun", status_code=202)
@@ -1345,24 +1476,83 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
         return FileResponse(out, media_type="application/pdf", filename=f"{doc_key}_preview.pdf",
                             content_disposition_type="inline", headers={"Cache-Control": "no-store"})
 
+    def _may_approve(row: JobRow, u: User) -> bool:
+        """The approval rule, shared by the job page and the approve endpoint. Personal certified stamp: its owner
+        only (deny by default, D3). Office stamp: the signer or an admin."""
+        if row.stamp == StampChoice.certified.value:
+            return u.id == row.created_by
+        return u.role == "admin" or (u.role == "certified_translator" and u.id == row.created_by)
+
     @app.post("/api/jobs/{job_id}/approve")
     def approve(job_id: str, body: ApproveIn, u: User = Depends(current_user), _=Depends(csrf)):
+        """Approve the current text of every document. The checks run once more on all blocks (fail closed); the
+        approval is bound to each document's content hash, so release refuses anything changed afterwards.
+
+        Personal certified stamp: only its owner (the signer) may approve, admins included (deny by default, D3).
+        Office stamp: the signer or an admin."""
+        from .. import validation
+        from ..pipeline.job import Job, content_hash
         with Session() as s:
             row = _job_for(s, job_id, u)
             if row.status != "waiting_review":
                 raise HTTPException(409, f"job is {row.status}, not waiting for review")
-            signer = s.get(User, row.created_by)
-            if u.role != "admin" and (u.role != "certified_translator" or u.id != signer.id):
-                raise HTTPException(403, "only the signing certified translator (or an admin) can approve")
-            blocked = _open_blockers(runner.job_dir(cfg, job_id), [d.doc_key for d in row.documents])
-            if blocked:
-                raise HTTPException(409, "open QA blockers must be resolved before approval: "
-                                         + ", ".join(f"{k}: {', '.join(v)}" for k, v in blocked.items()))
+            if not _may_approve(row, u):
+                raise HTTPException(403, "only the owner of the personal certified stamp can approve this job"
+                                    if row.stamp == StampChoice.certified.value
+                                    else "only the signing certified translator (or an admin) can approve")
+            doc_keys = [d.doc_key for d in row.documents]
+        jd = runner.job_dir(cfg, job_id)
+        job = Job(jd, None)
+        from .. import issues
+        hashes, blocked, open_decisions = {}, {}, 0
+        with _review_lock:
+            for k in doc_keys:
+                doc = job.review_doc(k)
+                try:
+                    validation.run(doc, cause="auto")     # no text change here: a finding that no longer fails is auto-resolved
+                except validation.ValidationFailed as e:
+                    raise HTTPException(409, f"{k}: {e}; approval is not possible until the checks run")
+                job.save_doc(doc, "reviewed")
+                ids = validation.open_blockers(doc)
+                if ids:
+                    blocked[k] = ids
+                open_decisions += sum(1 for g in issues.groups(doc) if g["tier"] == "decision")
+                hashes[k] = content_hash(doc)
+        if blocked:
+            raise HTTPException(409, "open QA blockers must be resolved before approval: "
+                                     + ", ".join(f"{k}: {', '.join(v)}" for k, v in blocked.items()))
+        with Session() as s:
+            row = _job_for(s, job_id, u)
+            for a in s.scalars(select(Approval).where(Approval.job_id == job_id, Approval.superseded.is_(False))):
+                a.superseded = True
+            for k, h in hashes.items():
+                s.add(Approval(job_id=job_id, doc_key=k, content_sha256=h, approved_by=u.username))
             row.status, row.approved_by = "queued", u.id
-            s.add(JobEvent(job_id=job_id, kind="approved", data={"by": u.username}))
+            s.add(JobEvent(job_id=job_id, kind="approved", data={"by": u.username, "open_decisions": open_decisions}))
             s.commit()
-        runner.submit(job_id, {"approved_by": u.username, "note": body.note})
-        return {"ok": True}
+        job.write_approval(u.username, body.note, hashes)     # also covers a re-approval after a blocked release
+        runner.submit(job_id, {"approved_by": u.username, "note": body.note, "docs": hashes})
+        return {"ok": True, "documents": {k: h[:12] for k, h in hashes.items()}}
+
+    @app.get("/api/jobs/{job_id}/documents/{doc_key}/validation")
+    def validation_state(job_id: str, doc_key: str, u: User = Depends(current_user)):
+        """The deterministic checks on the current text (read-only: nothing is saved)."""
+        from .. import validation
+        from ..pipeline.job import Job
+        with Session() as s:
+            _job_for(s, job_id, u)
+        if not re.fullmatch(r"d\d{2}", doc_key):
+            raise HTTPException(404, "no such document")
+        try:
+            doc = Job(runner.job_dir(cfg, job_id), None).review_doc(doc_key)
+        except (ValueError, FileNotFoundError, KeyError):
+            raise HTTPException(404, "document not processed yet")
+        try:
+            found = validation.findings(doc)
+        except validation.ValidationFailed as e:
+            return {"ok": False, "error": str(e), "findings": []}
+        return {"ok": True, "findings": [{"block": bid, "code": f.code, "severity": f.severity.value,
+                                          "message": f.message} for bid, fl in found.items() for f in fl]}
 
     @app.post("/api/jobs/{job_id}/retry")
     def retry(job_id: str, u: User = Depends(current_user), _=Depends(csrf)):

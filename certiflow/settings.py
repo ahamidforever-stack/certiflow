@@ -36,6 +36,9 @@ class PipelineSettings(BaseModel):
     vision_dpi: int = 150
     zoom_conf_threshold: int = 70
     max_parallel_documents: int = 3
+    revalidate_on_edit: bool = True         # re-run the deterministic checks after every review change and re-run
+    require_approval_hash: bool = True      # release only the exact text that was approved
+    exception_review: bool = True           # Phase 7.2: auto-fix typography, auto-accept low-risk AI changes
 
 
 class Settings(BaseModel):

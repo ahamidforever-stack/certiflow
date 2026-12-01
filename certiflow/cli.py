@@ -434,6 +434,11 @@ def main(argv=None) -> int:
     wb.add_argument("--out", help="decrypt-backup: where to write the .tar.gz")
     wb.set_defaults(fn=cmd_web)
 
+    lb = sub.add_parser("lab", help="Quality Lab, offline: replay stored jobs through the review policy")
+    lb.add_argument("action", choices=["replay"])
+    lb.add_argument("job_dirs", nargs="+")
+    lb.set_defaults(fn=lambda a: __import__("certiflow.evaluation.replay", fromlist=["main"]).main(a.job_dirs))
+
     sc = sub.add_parser("schema")
     sc.add_argument("out", nargs="?")
     sc.set_defaults(fn=cmd_schema)

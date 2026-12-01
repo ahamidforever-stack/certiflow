@@ -53,6 +53,7 @@ class LanguageProfile(BaseModel):
     ocr_pack: str                           # tesseract language code
     vision_notes: str = ""
     style_guide: str                        # injected into Translator / Proofreader / QA prompts
+    negation_words: list[str] = Field(default_factory=list)   # review: changes touching these are never auto-accepted
     labels: Labels
 
 
