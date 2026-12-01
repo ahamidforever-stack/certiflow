@@ -35,6 +35,19 @@ from ..settings import Settings, load
 
 
 RERUN_AGENTS = {"translator", "proofreader", "qa"}
+
+
+def content_hash(doc: Document) -> str:
+    """SHA-256 of what gets printed: the document without review bookkeeping (flags, history).
+
+    Approval binds to this value; release refuses a document whose content changed after approval.
+    Re-running the checks or resolving a flag does not change it; any change to text, layout or structure does."""
+    import hashlib
+    data = doc.model_dump(mode="json", exclude_defaults=True)
+    for b in data.get("blocks", []):
+        b.pop("flags", None)
+        b.pop("history", None)
+    return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 PREVIEW_WATERMARK = "PREVIEW - NOT CERTIFIED"
 
 
@@ -210,6 +223,12 @@ class Job:
             steps.translate(ctx, doc, only=set(fixes), fix_requests=fixes)
             steps.proofread(ctx, doc, only=set(fixes))
             issues = steps.qa(ctx, doc, only=set(fixes)) + [i for i in issues if i.id not in fixes]
+        if self.settings.pipeline.exception_review:
+            from .. import issues as issue_policy, validation
+            fixed = issue_policy.autofix(doc)      # typography only; closes those findings with evidence
+            if fixed:
+                validation.run(doc, fixed, cause="auto")
+                self.event("autofix", document=doc_id, blocks=len(fixed))
         open_blockers = [b.id for b in doc.blocks if any(f.severity == Severity.blocker and not f.resolved for f in b.flags)]
         for b in doc.blocks:
             if b.id in open_blockers:
@@ -218,6 +237,7 @@ class Job:
         _write((self.dir / "docs" / f"{doc_id}.qa_report.json"), 
             json.dumps([i.model_dump() for i in issues], indent=1, ensure_ascii=False), "utf-8")
         steps.format_document(ctx, doc)
+        self._auto_accept(doc)
         self.save_doc(doc, "formatted")
         self.event("stage_done", stage="qa_format", document=doc_id, qa_loops=loops, open_blockers=open_blockers)
         return loops
@@ -227,22 +247,58 @@ class Job:
                             "documents": {d["id"]: str(self.doc_path(d["id"], "formatted")) for d in self.meta["documents"]}})
         if not isinstance(answer, dict) or not answer.get("approved_by"):
             raise ReleaseBlocked("release needs an approval by a certified translator")
-        self.event("approved", by=answer["approved_by"], note=answer.get("note"))
-        _write((self.dir / "approval.json"), json.dumps({"approved_by": answer["approved_by"], "at": _now()}), "utf-8")
+        p = self.dir / "approval.json"
+        current = json.loads(p.read_text("utf-8")) if p.exists() else {}
+        if not (answer.get("docs") and current.get("docs") == answer["docs"]
+                and current.get("approved_by") == answer["approved_by"]):
+            self.write_approval(answer["approved_by"], answer.get("note"), answer.get("docs"))   # CLI / old callers
         return {"stage": "approved"}
 
+    def _auto_accept(self, doc: Document) -> int:
+        """Record low-risk AI changes as accepted (Phase 7.2); material ones stay for the translator."""
+        if not self.settings.pipeline.exception_review:
+            return 0
+        from .. import issues
+        from ..profiles import get_profile
+        n = issues.auto_accept(doc, get_profile(doc.target_language).negation_words)
+        if n:
+            self.event("changes_auto_accepted", document=doc.id, count=n)
+        return n
+
+    def review_hashes(self) -> dict[str, str]:
+        """Content hash of each document as it stands for review now."""
+        return {d["id"]: content_hash(self.review_doc(d["id"])) for d in self.meta["documents"]}
+
+    def write_approval(self, by: str, note: Optional[str] = None, docs: Optional[dict] = None) -> dict:
+        """Record an approval of the current text (``docs``: hashes computed by the caller at approval time)."""
+        appr = {"approved_by": by, "at": _now(), "docs": docs or self.review_hashes()}
+        _write((self.dir / "approval.json"), json.dumps(appr), "utf-8")
+        self.event("approved", by=by, note=note, docs={k: v[:12] for k, v in appr["docs"].items()})
+        return appr
+
     def n_release(self, state: JobState) -> dict:
+        from .. import validation
+        from ..model import StampChoice
         approval = json.loads((self.dir / "approval.json").read_text("utf-8"))
         lib = AssetLibrary(Path(self.meta["library"]))
         approver = lib.user(approval["approved_by"])
         if approver.role not in ("certified_translator", "admin"):
             raise ReleaseBlocked(f"{approver.id} is not a certified translator")
+        if self.spec.stamp == StampChoice.certified and approver.id != self.spec.user_id:
+            raise ReleaseBlocked("a personal certified stamp can only be released by its owner")
         out = self.dir / "release"
         results = []
         for i, d in enumerate(self.meta["documents"]):
             doc = self.load_doc(d["id"], "reviewed") or self.load_doc(d["id"], "formatted")
-            open_blockers = [b.id for b in doc.blocks if any(f.severity == Severity.blocker and not f.resolved
-                                                             for f in b.flags)]
+            if self.settings.pipeline.require_approval_hash and \
+                    (approval.get("docs") or {}).get(d["id"]) != content_hash(doc):
+                self.event("approval_superseded", document=d["id"])
+                raise ReleaseBlocked(f"{d['id']}: the text changed after approval; approve it again")
+            try:
+                validation.run(doc, cause="auto")   # fail closed: a check that cannot run blocks the release
+            except validation.ValidationFailed as e:
+                raise ReleaseBlocked(f"{d['id']}: {e}")
+            open_blockers = validation.open_blockers(doc)
             if open_blockers:
                 raise ReleaseBlocked(f"{d['id']}: open QA blockers on blocks {open_blockers}; resolve them in review")
             res = build_package(doc, Path(d["source"]), self.spec, lib, out, index=i + 1)
@@ -282,7 +338,11 @@ class Job:
             steps.proofread(ctx, doc, only=only, instruction=instruction)
         else:
             steps.qa(ctx, doc, only=only, instruction=instruction)
+        if agent != "qa" and self.settings.pipeline.revalidate_on_edit:
+            from .. import validation
+            validation.run(doc, only, cause="auto")   # the checks follow every AI text change (QA runs them itself)
         changes = sum(len(b.history) for b in doc.blocks) - before
+        self._auto_accept(doc)
         self.save_doc(doc, "reviewed")
         self.event("rerun_done", document=doc_id, agent=agent, blocks=sorted(only), changes=changes, by=by)
         return changes
@@ -366,6 +426,13 @@ class Job:
 
     def _run(self, graph, resume: Any) -> dict:
         cfg = {"configurable": {"thread_id": self.dir.name}}
+        if isinstance(resume, dict) and resume.get("approved_by") and tuple(graph.get_state(cfg).next) == ("release",):
+            # A release that was blocked resumes at `release`, not at the review gate: record this new approval
+            # here, or the release would read the earlier one.
+            p = self.dir / "approval.json"
+            current = json.loads(p.read_text("utf-8")) if p.exists() else {}
+            if not (resume.get("docs") and current.get("docs") == resume["docs"]):
+                self.write_approval(resume["approved_by"], resume.get("note"), resume.get("docs"))
         inp = Command(resume=resume) if resume is not None else (
             None if graph.get_state(cfg).next else {"job_dir": str(self.dir), "stage": "created"})
         result = graph.invoke(inp, cfg)
@@ -380,14 +447,17 @@ class Job:
             stages = [s for s in ("intake", "translated", "proofread", "qa", "formatted", "reviewed")
                       if self.doc_path(d["id"], s).exists()]
             doc = self.load_doc(d["id"], stages[-1]) if stages else None
-            flags = {}
+            flags, decisions = {}, 0
             if doc:
                 for b in doc.blocks:
                     for f in b.flags:
                         if not f.resolved:
                             flags[f.severity.value] = flags.get(f.severity.value, 0) + 1
+                if flags:
+                    from .. import issues
+                    decisions = sum(1 for g in issues.groups(doc) if g["tier"] == "decision")
             docs[d["id"]] = {"title": d["title"], "stage": stages[-1] if stages else "queued",
-                             "blocks": len(doc.blocks) if doc else 0, "open_flags": flags}
+                             "blocks": len(doc.blocks) if doc else 0, "open_flags": flags, "decisions": decisions}
         return {"job": self.dir.name, "documents": docs, "cost": self.audit_totals()}
 
     def audit_totals(self) -> dict:

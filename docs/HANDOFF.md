@@ -2,6 +2,12 @@
 
 Read this first in a new session.
 
+**Evolution plan:** `docs/evolution/README.md` (assessment, target architecture, Phases 7-13, decisions, tracker,
+$2.44 job investigation). **Phase 7 approved 2026-11-30 and in progress** on `claude/phase7-release-safety`
+(`docs/DEVELOPER_GUIDE.md` §9). Phases 8+ wait for approval. **No paid API runs without the owner's explicit
+approval.** The office golden set (`inputs/golden_set/`) is **not on this machine**, and the owner will not supply
+more documents now: evaluate with the resources listed in `docs/evolution/05-quality-lab.md` §1.
+
 ## Status
 - **Phase 1** (document model, Word/PDF builder, stamping, release verification) is done.
 - **Phase 2** (agents, prompts, LangGraph pipeline, QA loop, audit, golden harness) is done: 67 tests pass with the office files.

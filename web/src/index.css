@@ -29,6 +29,8 @@
   .btn-seal { @apply btn bg-seal-500 text-white shadow-sm hover:bg-seal-600; }
   .btn-ghost { @apply btn border border-slate-200 bg-surface text-slate-700 hover:border-slate-300 hover:bg-slate-50; }
   .btn-quiet { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
+  /* small action inside a dense side-panel card (review quality summary) */
+  .chip-btn { @apply inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-100 disabled:opacity-50; }
   .icon-btn { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-900; }
 
   /* Forms */

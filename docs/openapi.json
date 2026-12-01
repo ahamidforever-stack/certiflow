@@ -1941,6 +1941,225 @@
     }
    }
   },
+  "/api/jobs/{job_id}/documents/{doc_key}/issues/decide": {
+   "post": {
+    "summary": "Decide Issue Group",
+    "description": "One decision for a whole group of identical findings (Phase 7.2). Recorded per finding as an override.",
+    "operationId": "decide_issue_group_api_jobs__job_id__documents__doc_key__issues_decide_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "doc_key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupDecisionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/jobs/{job_id}/documents/{doc_key}/changes/decide": {
+   "post": {
+    "summary": "Decide Change Group",
+    "description": "Accept or reject all pending AI changes of one group (agent and category).",
+    "operationId": "decide_change_group_api_jobs__job_id__documents__doc_key__changes_decide_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "doc_key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeGroupIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/jobs/{job_id}/documents/{doc_key}/resolve-all": {
+   "post": {
+    "summary": "Resolve All",
+    "description": "Accept all pending AI changes and keep all open decision findings as they are, in one action.\nBlockers are never included: each one still needs a fix or a certified translator's reason.",
+    "operationId": "resolve_all_api_jobs__job_id__documents__doc_key__resolve_all_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "doc_key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResolveAllIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/jobs/{job_id}/activity": {
+   "post": {
+    "summary": "Review Activity",
+    "description": "Interaction counter of the review screen (numbers only), for the workload metrics.",
+    "operationId": "review_activity_api_jobs__job_id__activity_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActivityIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/jobs/{job_id}/documents/{doc_key}/rerun": {
    "post": {
     "summary": "Rerun",
@@ -2105,6 +2324,7 @@
   "/api/jobs/{job_id}/approve": {
    "post": {
     "summary": "Approve",
+    "description": "Approve the current text of every document. The checks run once more on all blocks (fail closed); the\napproval is bound to each document's content hash, so release refuses anything changed afterwards.\n\nPersonal certified stamp: only its owner (the signer) may approve, admins included (deny by default, D3).\nOffice stamp: the signer or an admin.",
     "operationId": "approve_api_jobs__job_id__approve_post",
     "parameters": [
      {
@@ -2127,6 +2347,53 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/jobs/{job_id}/documents/{doc_key}/validation": {
+   "get": {
+    "summary": "Validation State",
+    "description": "The deterministic checks on the current text (read-only: nothing is saved).",
+    "operationId": "validation_state_api_jobs__job_id__documents__doc_key__validation_get",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "doc_key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Key"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -2251,6 +2518,17 @@
  },
  "components": {
   "schemas": {
+   "ActivityIn": {
+    "properties": {
+     "clicks": {
+      "type": "integer",
+      "title": "Clicks",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "title": "ActivityIn"
+   },
    "AgentSettingsIn": {
     "properties": {
      "model": {
@@ -2622,6 +2900,24 @@
     ],
     "title": "CellEditIn"
    },
+   "ChangeGroupIn": {
+    "properties": {
+     "group": {
+      "type": "string",
+      "title": "Group"
+     },
+     "decision": {
+      "type": "string",
+      "title": "Decision"
+     }
+    },
+    "type": "object",
+    "required": [
+     "group",
+     "decision"
+    ],
+    "title": "ChangeGroupIn"
+   },
    "GlossaryIn": {
     "properties": {
      "items": {
@@ -2660,6 +2956,29 @@
      "target"
     ],
     "title": "GlossaryItemIn"
+   },
+   "GroupDecisionIn": {
+    "properties": {
+     "group": {
+      "type": "string",
+      "title": "Group"
+     },
+     "decision": {
+      "type": "string",
+      "title": "Decision"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "group",
+     "decision"
+    ],
+    "title": "GroupDecisionIn"
    },
    "HTTPValidationError": {
     "properties": {
@@ -2778,12 +3097,28 @@
     ],
     "title": "RerunIn"
    },
+   "ResolveAllIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "title": "Reason",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "ResolveAllIn"
+   },
    "ResolveIn": {
     "properties": {
      "comment": {
       "type": "string",
       "title": "Comment",
       "default": ""
+     },
+     "outcome": {
+      "type": "string",
+      "title": "Outcome",
+      "default": "accepted_as_is"
      }
     },
     "type": "object",

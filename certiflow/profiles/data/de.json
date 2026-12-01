@@ -21,5 +21,18 @@
     "unreadable_covered_by_stamp": "// unleserlich, vom Stempel verdeckt //",
     "unreadable_truncated": "// Text im Original abgeschnitten //",
     "repeated_notes_heading": "Stempel und Unterschriften auf allen Seiten"
-  }
+  },
+  "negation_words": [
+    "nicht",
+    "kein",
+    "keine",
+    "keinen",
+    "keinem",
+    "keiner",
+    "nie",
+    "niemals",
+    "ohne",
+    "außer",
+    "weder"
+  ]
 }

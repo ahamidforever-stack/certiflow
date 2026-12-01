@@ -85,12 +85,13 @@ class AssetLibrary:
     # ------------------------------------------------------------- selection
 
     def can_use(self, user: User, a: Asset) -> bool:
-        if user.role == "admin":
-            return True
+        """Who may apply an asset. Deny by default for personal assets: a certified stamp or a signature is used only
+        by its owner, admins included, until the office defines delegation rules (decision D3, 2026-11-30)."""
         if a.type in ("stamp_certified", "signature"):
-            return a.owner_user == user.id
+            return a.owner_user is not None and a.owner_user == user.id
         if a.type == "stamp_office":
-            return user.role == "certified_translator" and a.owner_company in (user.company, self.lib.company)
+            return user.role == "admin" or (user.role == "certified_translator"
+                                            and a.owner_company in (user.company, self.lib.company))
         return True
 
     def stamp_for(self, choice: StampChoice, user_id: str) -> tuple[Asset, Asset]:
@@ -99,7 +100,7 @@ class AssetLibrary:
         stype = "stamp_certified" if choice == StampChoice.certified else "stamp_office"
         stamps = [a for a in self.lib.assets if a.type == stype and a.active]
         if choice == StampChoice.certified:
-            stamps = [a for a in stamps if a.owner_user == user_id] or [a for a in stamps if u.role == "admin"]
+            stamps = [a for a in stamps if a.owner_user == user_id]     # never another translator's stamp
         stamps = [a for a in stamps if self.can_use(u, a)]
         if not stamps:
             raise AssetError(f"no active {stype} that user '{user_id}' is authorised to apply")

@@ -143,7 +143,7 @@ both runners use it:
 **Access rules.**
 - Only certified translators and admins create jobs; a reviewer has no stamp or signature.
 - The signing translator is the creator.
-- Only the signer or an admin approves.
+- Only the signer approves a job with a personal certified stamp; for the office stamp, the signer or an admin (Phase 7).
 - Jobs are visible to their creator and to admins only.
 - Release files are listed and downloadable only after a verified release.
 

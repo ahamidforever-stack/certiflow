@@ -107,7 +107,8 @@ def decide_change(doc: Document, block_id: str, index: int, user: str, accept: b
     h = b.history[index]
     if h.actor not in AGENT_ACTORS or h.old is None or h.new is None:
         raise ReviewError(f"block {block_id}: history entry {index} is not an agent change")
-    if h.review is not None:
+    by_policy = (h.reviewed_by or "").startswith("policy:")
+    if h.review is not None and not (by_policy and not accept):      # a change accepted by policy can still be rejected
         raise ReviewConflict(f"block {block_id}: change {index} was already {h.review}")
     if not accept:
         if _get(b, h.field) != h.new:
@@ -119,7 +120,52 @@ def decide_change(doc: Document, block_id: str, index: int, user: str, accept: b
     return h
 
 
-def resolve_flag(doc: Document, block_id: str, index: int, user: str, comment: str) -> None:
+def decide_changes(doc: Document, key: str, user: str, accept: bool) -> int:
+    """Accept or reject every pending AI change of one group (``agent:category``, as in ``issues.change_groups``).
+    Rejections that conflict with a later edit are skipped (the reviewer edits that block directly)."""
+    from .issues import pending_changes
+    n = 0
+    for b, i, h in pending_changes(doc):
+        cat = (h.reason or "").split(":", 1)[0].strip() or "change"
+        if f"{h.actor}:{cat}" != key:
+            continue
+        try:
+            decide_change(doc, b.id, i, user, accept)
+            n += 1
+        except ReviewConflict:
+            continue
+    if not n:
+        raise ReviewError(f"no pending changes in group {key}")
+    return n
+
+
+def resolve_all(doc: Document, user: str, reason: str = "") -> tuple[int, int]:
+    """One click for the reviewer: accept every pending AI change and close every open *decision* finding as
+    ``accepted_as_is``. Blockers and information notes are left alone (a blocker needs its own reason).
+    Returns ``(changes accepted, findings closed)``. Accepting never changes the text."""
+    from .issues import pending_changes, tier
+    changes = 0
+    for b, i, _h in pending_changes(doc):
+        decide_change(doc, b.id, i, user, accept=True)
+        changes += 1
+    findings = 0
+    reason = reason.strip() or None
+    for b in doc.blocks:
+        for f in b.flags:
+            if tier(f) == "decision":
+                f.resolved, f.outcome, f.resolved_by, f.resolved_at = True, "accepted_as_is", user, _now()
+                f.resolution = reason
+                findings += 1
+    if not changes and not findings:
+        raise ReviewError("nothing open to resolve")
+    return changes, findings
+
+
+def resolve_flag(doc: Document, block_id: str, index: int, user: str, comment: str,
+                 outcome: str = "accepted_as_is") -> None:
+    """Close one finding by a human decision. Recorded as an override, never as 'fixed' (Phase 7.2)."""
+    if outcome not in ("accepted_as_is", "not_an_error"):
+        raise ReviewError("outcome must be accepted_as_is or not_an_error")
     b = block(doc, block_id)
     if index < 0 or index >= len(b.flags):
         raise ReviewError(f"block {block_id}: no flag {index}")
@@ -130,6 +176,7 @@ def resolve_flag(doc: Document, block_id: str, index: int, user: str, comment: s
     if f.severity == Severity.blocker and not comment:
         raise ReviewError("a blocker needs a comment to be resolved")
     f.resolved, f.resolved_by, f.resolved_at, f.resolution = True, user, _now(), comment or None
+    f.outcome = outcome
 
 
 def open_blockers(doc: Document) -> list[str]:

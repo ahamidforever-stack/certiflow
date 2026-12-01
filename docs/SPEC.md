@@ -197,7 +197,8 @@ profile's body size. The Shoreline defaults, measured from the office's approved
 | `source_layout` | `{mode: band, area_mm, seal}` for source pages |
 
 - **Rights:**
-  - Certified stamp and signature: their owner, or an admin.
+  - Certified stamp and signature: **their owner only**, admins included (Phase 7, decision D3: deny by default until
+    the office defines delegation rules).
   - Office stamp: the office's certified translators.
   - Stamp and signature PNGs must have transparency. `setup-office` removes paper backgrounds from scans
     automatically (`imageprep.py`).
@@ -435,7 +436,11 @@ cookie signed with HMAC-SHA256.
 | GET | `/api/jobs/{id}/glossary` · POST `…/glossary/confirm` | same | proposed or confirmed glossary; confirming resumes the job |
 | GET | `/api/jobs/{id}/documents/{dNN}` | same | latest model JSON of a document (review preview) |
 | POST | `/api/jobs/{id}/documents/{dNN}/assist` | creator, approver, admin | `{block, question}` while `waiting_review` → `{answer, suggestions[]}`; read-only, one model call (audited, added to the job cost) |
-| POST | `/api/jobs/{id}/approve` | the signer or an admin | `{note}`; resumes into release |
+| POST | `/api/jobs/{id}/approve` | personal certified stamp: its owner only; office stamp: the signer or an admin | `{note}`; runs the checks on all blocks (fail closed), binds the approval to each document's content hash (`approvals` table, `approval.json`), resumes into release |
+| GET | `/api/jobs/{id}/documents/{dNN}/validation` | creator, approver, admin | current deterministic findings (read-only) |
+| POST | `/api/jobs/{id}/documents/{dNN}/issues/decide` | same (blockers: certified translator or admin) | `{group, decision: not_an_error\|accepted_as_is, reason}`: one decision for a group of identical findings (reason required for blockers) |
+| POST | `/api/jobs/{id}/documents/{dNN}/changes/decide` | same | `{group: agent:category, decision: accept\|reject}` |
+| POST | `/api/jobs/{id}/activity` | same | `{clicks}`: review-screen interaction count (numbers only) |
 | POST | `/api/jobs/{id}/retry` | same | for `failed` jobs |
 | GET | `/api/jobs/{id}/files/{name}` | same | download; 409 before release; path traversal blocked |
 | GET | `/api/health` | anyone | liveness |
@@ -483,8 +488,9 @@ light/dark theme and the AI helper are described in `docs/DEVELOPER_GUIDE.md` §
   - a CSRF header on all mutations
 - **Access:**
   - per-job access checks (creator, approver, admin)
-  - stamp rights checked at job creation and again at release
-  - release only after approval by a certified translator
+  - stamp rights checked at job creation and again at release; a personal certified stamp is released only by its owner
+  - release only after approval by a certified translator, of the exact text approved (content hash, Phase 7)
+  - the deterministic checks run again after every review change, before approval and at release (fail closed)
   - unresolved QA blockers block the release
   - every page verified before files become downloadable
 - **Data handling:**

@@ -111,7 +111,7 @@ export default function JobView() {
           )}
 
           {!job.purged_at && job.status === "waiting_glossary" && <GlossaryStep jobId={job.id} onDone={changed} />}
-          {!job.purged_at && job.status === "waiting_review" && <ReviewStep job={job} canApprove={isSigner} onDone={changed} />}
+          {!job.purged_at && job.status === "waiting_review" && <ReviewStep job={job} canApprove={job.may_approve ?? isSigner} onDone={changed} />}
           {running && <WorkingCard job={job} events={events} />}
           {job.status === "released" && <ReleasedCard job={job} />}
           {job.status !== "released" && job.files && job.files.length > 0 && <Files job={job} />}
@@ -336,7 +336,7 @@ function ReviewStep({ job, canApprove, onDone }: { job: Job; canApprove: boolean
   const checks = [
     { ok: blockers === 0, label: blockers === 0 ? t("jvCheckBlockers") : t("rvApproveBlocked", { n: blockers }) },
     { ok: true, label: t("jvCheckStamp", { stamp: stampName }) },
-    { ok: canApprove, label: canApprove ? t("jvCheckSigner") : t("onlySigner") },
+    { ok: canApprove, label: canApprove ? t("jvCheckSigner") : job.stamp === "certified" ? t("jvOnlyStampOwner") : t("onlySigner") },
   ];
   const ready = checks.every((c) => c.ok);
   return (
@@ -346,7 +346,7 @@ function ReviewStep({ job, canApprove, onDone }: { job: Job; canApprove: boolean
           {job.documents?.map((d) => {
             const flags = d.open_flags ?? {};
             const b = flags.blocker ?? 0;
-            const other = Object.entries(flags).filter(([k]) => k !== "blocker").reduce((a, [, n]) => a + n, 0);
+            const other = d.decisions ?? Object.entries(flags).filter(([k]) => k !== "blocker").reduce((a, [, n]) => a + n, 0);
             return (
               <li key={d.key} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                 <span className="flex h-9 w-7 shrink-0 items-center justify-center rounded-[3px] bg-white font-mono text-[9px] text-slate-400 shadow-sm ring-1 ring-slate-200" dir="ltr">{d.key}</span>
@@ -354,7 +354,7 @@ function ReviewStep({ job, canApprove, onDone }: { job: Job; canApprove: boolean
                   <div className="truncate text-sm font-medium text-slate-900"><bdi>{d.title}</bdi></div>
                   <div className="mt-0.5 flex flex-wrap gap-1.5 text-xs">
                     {b > 0 && <span className="flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-red-700"><OctagonAlert className="h-3 w-3" />{t("jvBlockersN", { n: b })}</span>}
-                    {other > 0 && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800"><AlertTriangle className="h-3 w-3" />{t("jvWarningsN", { n: other })}</span>}
+                    {other > 0 && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-800"><AlertTriangle className="h-3 w-3" />{d.decisions != null ? t("jvDecisionsN", { n: other }) : t("jvWarningsN", { n: other })}</span>}
                     {b === 0 && other === 0 && <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700"><Check className="h-3 w-3" />{t("jvChecked")}</span>}
                   </div>
                 </div>
@@ -394,6 +394,8 @@ function ApproveDialog({ open, onOpenChange, job, stampName, onDone }: { open: b
   const { t, dir } = useI18n();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const openDecisions = (job.documents ?? []).reduce((a, d) => a + (d.decisions ?? 0), 0);
   const approve = () => {
     setBusy(true);
     api.approve(job.id, note || undefined)
@@ -428,10 +430,16 @@ function ApproveDialog({ open, onOpenChange, job, stampName, onDone }: { open: b
               <label className="label" htmlFor="an">{t("approveNote")}</label>
               <input id="an" className="input" dir="auto" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
-            <p id="apc-text" className="rounded-lg bg-slate-100 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">{t("apConfirmText")}</p>
+            {openDecisions > 0 && (
+              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-900">
+                <input type="checkbox" className="mt-1" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
+                <span>{t("apOpenDecisions", { n: openDecisions })}</span>
+              </label>
+            )}
+            <p id="apc-text" className="rounded-lg bg-slate-100 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">{t("apConfirmText")} {t("apVersionBound")}</p>
             <div className="flex justify-end gap-2">
               <Dialog.Close className="btn-quiet" disabled={busy}>{t("rvCancel")}</Dialog.Close>
-              <button className="btn-seal" disabled={busy} onClick={approve}>
+              <button className="btn-seal" disabled={busy || (openDecisions > 0 && !seen)} onClick={approve}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Stamp className="h-4 w-4" />}{busy ? t("jvApproving") : t("jvApproveFinal")}
               </button>
             </div>

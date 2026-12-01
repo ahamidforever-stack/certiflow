@@ -223,22 +223,30 @@ def translate(ctx: AgentContext, doc: Document, only: set[str] | None = None,
         res = call_agent(ctx, "translator", TranslatorOut, payload,
                          instruction=f"Translate these {len(chunk)} blocks.")
         got = {t.id: t for t in res.data.blocks}
+        origin = {t.id: _call_ref(res) for t in res.data.blocks}
         missing = [b for b in chunk if b.id not in got]
         if missing:  # one targeted retry for blocks the model skipped
             res2 = call_agent(ctx, "translator", TranslatorOut, {"translate": [_src_payload(b) for b in missing]},
                               instruction=f"Translate these {len(missing)} blocks.")
             got.update({t.id: t for t in res2.data.blocks})
+            origin.update({t.id: _call_ref(res2) for t in res2.data.blocks})
         for b in chunk:
             t = got.get(b.id)
             if t is None:
                 b.flags.append(Flag(code="not_translated", severity=Severity.blocker, agent="translator",
                                     message="the translator returned no text for this block"))
                 continue
-            _apply_translation(b, t, "translator", "fix" if fix_requests else "translation")
+            _apply_translation(b, t, "translator", "fix" if fix_requests else "translation", origin.get(b.id))
     return doc
 
 
-def _apply_translation(b: Block, t, actor: str, reason: str) -> None:
+def _call_ref(res) -> Optional[str]:
+    """Link to the audit record of the model call (model, prompt version, cost) for traceability."""
+    rid = getattr(res, "request_id", None)
+    return f"call:{rid}" if rid else None
+
+
+def _apply_translation(b: Block, t, actor: str, reason: str, source: Optional[str] = None) -> None:
     if b.rows:
         rows = t.rows or []
         shape_ok = len(rows) == len(b.rows) and all(len(rows[i]) == len(r.cells) for i, r in enumerate(b.rows))
@@ -250,11 +258,12 @@ def _apply_translation(b: Block, t, actor: str, reason: str) -> None:
                 new = rows[i][j] if i < len(rows) and j < len(rows[i]) else c.translated_text
                 if new != c.translated_text:
                     b.history.append(HistoryEntry(actor=actor, field=f"rows[{i}][{j}]", old=c.translated_text or None,
-                                                  new=new, reason=reason))
+                                                  new=new, reason=reason, source=source))
                     c.translated_text = new
     else:
         if t.text != b.translated_text:
-            b.history.append(HistoryEntry(actor=actor, old=b.translated_text or None, new=t.text, reason=reason))
+            b.history.append(HistoryEntry(actor=actor, old=b.translated_text or None, new=t.text, reason=reason,
+                                          source=source))
             b.translated_text = t.text
     if t.label and t.label != b.label:
         b.label = t.label
@@ -296,11 +305,11 @@ def proofread(ctx: AgentContext, doc: Document, only: set[str] | None = None,
                     c = b.rows[ch.row].cells[ch.col]
                     b.history.append(HistoryEntry(actor="proofreader", field=f"rows[{ch.row}][{ch.col}]",
                                                   old=c.translated_text, new=ch.new_text,
-                                                  reason=f"{ch.category}: {ch.reason}"))
+                                                  reason=f"{ch.category}: {ch.reason}", source=_call_ref(res)))
                     c.translated_text = ch.new_text
             elif not b.rows:
                 b.history.append(HistoryEntry(actor="proofreader", old=b.translated_text, new=ch.new_text,
-                                              reason=f"{ch.category}: {ch.reason}"))
+                                              reason=f"{ch.category}: {ch.reason}", source=_call_ref(res)))
                 b.translated_text = ch.new_text
                 b.runs = None
             else:
@@ -357,15 +366,35 @@ def qa(ctx: AgentContext, doc: Document, only: set[str] | None = None, instructi
                                             "automated_findings": [i.model_dump() for i in auto if i.id in ids]},
                          instruction=f"Check these {len(chunk)} blocks." + _reviewer(instruction))
         model_issues += res.data.issues
+    from ..issues import policy
+    from datetime import datetime, timezone
+    # an AI finding that repeats an automated one on the same block is shown once (the automated one)
+    dup = set(policy().get("model_duplicates_of_automated", []))
+    auto_blocks = {i.id for i in auto}
+    model_issues = [i for i in model_issues if not (i.id in auto_blocks and i.code in dup)]
     issues = auto + model_issues
     auto_ids = {id(i) for i in auto}
     by_id = {b.id: b for b in doc.blocks}
-    for b in todo:  # replace earlier open QA flags on the checked blocks (a reviewer's resolution stays on record)
-        b.flags = [f for f in b.flags if f.agent not in ("qa", "qa_auto") or f.resolved]
+    todo_ids = {b.id for b in todo}
+    new: dict[str, list[Flag]] = {}
     for i in issues:
-        if i.id in by_id:
-            by_id[i.id].flags.append(Flag(code=i.code, severity=Severity(i.severity), message=i.message,
-                                          agent="qa_auto" if id(i) in auto_ids else "qa"))
+        if i.id in by_id and i.id in todo_ids:
+            a_ = id(i) in auto_ids
+            new.setdefault(i.id, []).append(Flag(code=i.code, severity=Severity(i.severity), message=i.message,
+                                                 agent="qa_auto" if a_ else "qa", rule=f"scan.{i.code}" if a_ else None))
+    now = datetime.now(timezone.utc)
+    for b in todo:
+        # earlier open QA findings that are not reported again were fixed by the pipeline: closed with that
+        # evidence and kept on record. Automated findings match on code and detail, AI findings on code.
+        cur = new.get(b.id, [])
+        keys = {(f.agent, f.code, f.message if f.agent == "qa_auto" else "") for f in cur}
+        for f in b.flags:
+            if f.agent in ("qa", "qa_auto") and not f.resolved and \
+                    (f.agent, f.code, f.message if f.agent == "qa_auto" else "") not in keys:
+                f.resolved, f.outcome, f.resolved_by, f.resolved_at = True, "auto_resolved", "pipeline", now
+        open_keys = {(f.agent, f.code, f.message if f.agent == "qa_auto" else "") for f in b.flags
+                     if f.agent in ("qa", "qa_auto") and not f.resolved}
+        b.flags += [f for f in cur if (f.agent, f.code, f.message if f.agent == "qa_auto" else "") not in open_keys]
     for b in todo:
         if not any(f.severity == Severity.blocker and not f.resolved for f in b.flags):
             b.status = BlockStatus.qa_passed

@@ -256,3 +256,45 @@ Dockerfile, docker-compose.yml, docker/entrypoint.sh, .env.example
 - **Tests:** `tests/test_web.py::test_assist_helper_is_read_only`, the Playwright walkthrough follows the new screens.
   Screenshots: `node web/scripts/shot.mjs /path --lang ar --mobile --dark`.
 
+
+## 9. Phase 7: release safety and exception-based review (branch `claude/phase7-release-safety`)
+
+Plan and reasons: `docs/evolution/04-roadmap.md` (Phase 7) and `docs/evolution/09-exception-based-review.md`.
+
+**7.1 Release safety**
+- `certiflow/validation/`: `run(doc, blocks=None, cause="user"|"auto")` wraps the existing checks
+  (`steps.deterministic_qa`, rules unchanged). Deterministic findings are *state*: open while the check fails; when it
+  passes they close with `outcome` `fixed` (a person changed the text) or `auto_resolved`. A human override (or a
+  pre-7.2 resolution) is not raised again for the same code and detail. `ValidationFailed` = fail closed.
+- Called after every review edit and accept/reject (`_revalidate` in `web/app.py`), after `Job.rerun`, in the approve
+  endpoint (all blocks) and in `n_release`. Switch: `pipeline.revalidate_on_edit`.
+- Approval binding: `pipeline/job.py: content_hash(doc)` = SHA-256 of the document without flags and history.
+  The approve endpoint stores one `approvals` row per document (migration 0008) and writes `approval.json
+  {approved_by, at, docs: {dNN: sha256}}`; `n_release` refuses a mismatch (`approval_superseded` event). A text
+  change after an approval marks it superseded. A blocked release that is approved again resumes at `release`, so
+  `Job._run` records the new approval there (the CLI path too). Switch: `pipeline.require_approval_hash`.
+- Stamp policy (D3): `AssetLibrary.can_use` and `stamp_for` give a personal certified stamp and a signature to
+  their owner only, admins included; the approve endpoint and `n_release` check the same (`_may_approve`). The job
+  detail returns `may_approve` for the current user.
+- `HistoryEntry.source = "call:<request id>"` links an agent change to its audit record (model, prompt version).
+  `Flag.rule/expected/actual/outcome` are optional; `SCHEMA_VERSION` 1.1 (1.0 files load unchanged).
+- Prompt versions with the prompt-injection rule (document text is data): `translator/v3`, `proofreader/v2`,
+  `qa/v2`. **Not active**: activation needs a paid `golden score` (owner's approval).
+
+**7.2 Exception-based review**
+- `certiflow/issues/` (pure code) + `config/issue_policy.json`: tier per finding code (blocker / decision /
+  info; blocker severity always wins), grouping (per page for source-reading findings, per check for decision and
+  info codes, per check and value for blockers), `decide_group` (override with reason; required for blockers),
+  `autofix` (space before `, . ، ؛` and doubled punctuation only, never a letter or digit: guarded by a skeleton
+  check), `material_reasons` / `auto_accept` (AI changes touching figures, identifiers, glossary names, negation
+  words from the language profile `negation_words`, category accuracy/omission, or a large rewrite stay for review;
+  the rest are accepted as `policy:low_risk` and can still be rejected), `summary`, `workload`.
+- Pipeline: after QA, `autofix` + re-check (`autofix` event); after formatting and after a re-run, `auto_accept`
+  (`changes_auto_accepted` event). `steps.qa` keeps findings that disappear as `auto_resolved` records and drops AI
+  findings that repeat an automated one on the same block. Switch: `pipeline.exception_review`.
+- API: document GET and every review response carry `summary`; `issues/decide`, `changes/decide`, `activity`.
+- UI: `components/review/Summary.tsx` replaces the checklist panel (the old list stays under "Show everything");
+  the toolbar "Accept all" is gone (material changes are accepted per group); the approval dialog lists open
+  decisions and needs one confirmation (D11). Strings `qs*`, `qc_*`, `qr_*` in `i18n.editor.ts`.
+- Offline replay: `certiflow lab replay data/jobs/*` prints what the review screen showed before and after the policy.
+- Tests: `tests/test_phase7.py`, `tests/test_phase7_web.py`.

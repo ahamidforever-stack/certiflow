@@ -12,7 +12,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"   # 1.1: optional Flag.rule/expected/actual, HistoryEntry.source (1.0 files load unchanged)
 
 
 class Direction(str, Enum):
@@ -104,6 +104,12 @@ class Flag(_Base):
     resolved_by: Optional[str] = None       # user id of the reviewer who resolved it
     resolved_at: Optional[datetime] = None
     resolution: Optional[str] = None        # reviewer's comment (required to resolve a blocker)
+    rule: Optional[str] = None              # check that raised it, e.g. "scan.number_mismatch"
+    expected: Optional[str] = None          # what the check expected (e.g. the figures missing), when known
+    actual: Optional[str] = None            # what it found instead, when known
+    # how it was closed (Phase 7.2). Only a passing re-check sets "fixed"/"auto_resolved"; a human decision without
+    # one is an override ("not_an_error" / "accepted_as_is"). None on a resolved flag = closed before 7.2 (override).
+    outcome: Optional[Literal["fixed", "auto_resolved", "not_an_error", "accepted_as_is", "superseded"]] = None
 
 
 class HistoryEntry(_Base):
@@ -115,6 +121,7 @@ class HistoryEntry(_Base):
     reason: str = ""
     review: Optional[Literal["accepted", "rejected"]] = None   # reviewer decision on an agent change
     reviewed_by: Optional[str] = None
+    source: Optional[str] = None            # where the change came from: "call:<request id>" (audit record), ...
 
 
 class TableCell(_Base):
