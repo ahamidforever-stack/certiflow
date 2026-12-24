@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Product | CertiFlow: certified translation platform for Shoreline Legal Translation (Dubai) |
-| Document | Technical specification and handover, version 1.0 (end of Phase 3) |
+| Document | Technical specification and handover, version 1.1 (end of Phase 3; Phase 6 translation memory designed) |
 | Repository | `github.com/ahamidforever-stack/certiflow` (private) |
 | Branches | `main` holds Phases 1 and 2. `claude/phase3-web-app` holds Phase 3 (web app, Docker) and is not merged yet. |
 | Requirements | `docs/BRIEF.md` (the original brief, verbatim) |
@@ -96,6 +96,7 @@ Legend: ✅ done and tested · 🟡 partial / different from brief (see notes) �
 | 8 | Release only after certified approval; open blockers block | ✅ | |
 | 9 | Builder tests across the pair matrix, stamp overlap tests | ✅ | 64 tests |
 | 9 | Golden set per pair + scoring harness | ✅ | `certiflow golden run|score` |
+| (new) | Translation memory and client terminology (reuse of approved translations) | ⬜ | Phase 6, designed in §12.1 |
 
 ---
 
@@ -575,7 +576,7 @@ holds the office assets as secrets.
   - the Asset Library in the database (upload stamps/signatures/templates; runs `setup-office` logic)
   - Language Profiles and Pair Settings in the database
   - prompt versions and model settings
-  - glossary memory per client
+  - glossary memory per client (designed as part of Phase 6)
 - Usage and cost dashboard.
 - Batch API ("bulk, lower cost").
 - Langfuse tracing.
@@ -586,6 +587,189 @@ holds the office assets as secrets.
   - backups
 - Security: login rate limiting, session revocation, per-client access groups.
 - Packaging and CI: OCR packs installable on demand, CI pipeline.
+
+**Phase 6: translation memory and terminology** (see §12.1)
+
+### 12.1 Phase 6 design: translation memory (TM) and client terminology
+
+**Goal.** Reuse the office's own approved translations. A text that was translated and approved before is not paid
+for again and reads exactly as the office approved it; similar text is adapted from the approved version. Every
+approved job makes the memory better.
+
+**Principle.** The translation memory is **not an AI agent**. It is a database with deterministic lookup code:
+- **Fast and free** to query.
+- **Predictable:** the same input always gives the same match.
+- **Auditable:** every reuse points to the approved entry it came from.
+
+The agents use what it returns. The certified translator's review and approval remain the final control.
+
+**Depends on Phase 4.** The review editor is where approved and corrected text comes from, and where TM matches are
+shown. Phase 6 also needs a `client` field on jobs (below).
+
+#### 12.1.1 Data model (PostgreSQL, Alembic migration)
+
+| Table | Columns (main) | Notes |
+|---|---|---|
+| `clients` | id, name, active | Optional client per job; the TM and termbase are scoped by client |
+| `jobs` (change) | + `client_id` (nullable) | Chosen on the new-job screen (optional, with a recent-clients list) |
+| `tm_entries` | id, client_id (null = shared), source_lang, target_lang, segment_type (paragraph, heading, cell, label, note, numbered_item), source_text, source_norm, source_hash, target_text, target_template, placeholders (JSON), document_type, created_from_job, created_by (approver), created_at, last_used_at, use_count, status (active / retired), quality (approved / corrected) | One row per approved segment. Unique on (client_id, source_lang, target_lang, source_hash, segment_type) |
+| `tm_usage` | id, job_id, block_id, entry_id, match_kind, score, accepted (bool), edited (bool) | Feeds the hit-rate and savings report, and lowers the rank of entries that reviewers keep correcting |
+| `term_entries` | id, client_id (null = shared), source_lang, target_lang, source_term, target_term, kind (name, organisation, place, acronym, term), note, created_from_job, confirmed_by, created_at | The client termbase; it seeds the job glossary |
+
+Enable the `pg_trgm` extension for fuzzy search: a GIN trigram index on `tm_entries.source_norm`, partitioned by
+language pair.
+
+#### 12.1.2 Segmentation and normalisation (`certiflow/tm/segment.py`)
+- **A segment** is one translatable unit of the document model: a block's text, one table cell (a kv-table label and
+  its value are separate segments), one note, one numbered item without its label. Long paragraphs can optionally be
+  split into sentences (setting `tm.sentence_split`, off by default; legal paragraphs often only make sense whole).
+- **Normalisation** for matching (`source_norm`):
+  - Unicode NFKC, collapse whitespace, unify quotes and dashes, strip bidi marks.
+  - Case-fold for Latin, Cyrillic and Greek scripts; Arabic: remove tatweel, normalise alef and hamza forms and
+    diacritics.
+  - **Placeholders:** numbers, dates, identifiers, emails, URLs (reusing the `textdir` / `qa.scan` token patterns)
+    become `{N1}`, `{D1}`, `{ID1}`, …
+  - **Names:** names that match the job's confirmed glossary (kind name, organisation or place) become `{NAME1}`, …
+- **Target template:** at save time the same placeholders are found in the approved target text and replaced, giving
+  `target_template`. Entries where a source placeholder cannot be found in the target are stored without a template
+  (exact text match only).
+- **Personal data:** because of the placeholders, most personal data (IDs, numbers, dates, glossary names) is never
+  stored in templates.
+  - Entries whose source still contains unmatched personal-looking tokens are stored **client-scoped only**, never
+    shared.
+  - Setting `tm.store_raw_text=false` keeps only the normalised form, the template and the hash for such entries.
+
+#### 12.1.3 Match levels (`certiflow/tm/lookup.py`)
+
+| Kind | Rule | Pipeline effect |
+|---|---|---|
+| `exact` | same `source_hash` and same raw text, same pair, client or shared | Target text reused as is. Block marked `tm_match.kind=exact`; **not sent to the Translator** |
+| `placeholder` | same normalised source; only placeholder values differ | `target_template` filled with this document's values (numbers and IDs copied exactly; names from the job glossary). Not sent to the Translator. QA checks it like any block |
+| `fuzzy` | trigram similarity ≥ `tm.fuzzy_min` (default 0.75), best 3 candidates, same pair, client first | Sent to the Translator with the candidates as approved references ("adapt this approved translation to the new source"). The Translator returns a normal translation |
+| `none` | no candidate | Normal translation |
+
+**Ranking:**
+1. Same client before shared.
+2. Higher score.
+3. `quality=corrected` (a reviewer-edited translation) before `approved`.
+4. More recent and more used.
+5. Lower correction rate in `tm_usage`.
+
+**Context check.** An exact or placeholder match on a very short segment (≤ 3 words, setting `tm.min_words_auto`) is
+used automatically only when the segment type matches (a kv label is matched only to labels). Otherwise it is
+demoted to `fuzzy`. This avoids reusing "Total" from an invoice in a contract.
+
+#### 12.1.4 Pipeline integration
+- **`tm_lookup` (new, code):** in `process_document`, after the glossary is confirmed and before `translate`.
+  - Annotates each translatable block with `tm_match {kind, entry_id, score, candidates[]}`.
+  - Fills `translated_text` for exact and placeholder matches; adds a `HistoryEntry(actor="tm")`.
+  - Writes `docs/<doc>.tm.json` (resumable like every stage).
+- **Translator:**
+  - **Skips blocks** whose `tm_match.kind` is `exact` or `placeholder`.
+  - **Fuzzy matches:** the unit payload carries `tm_references: [{source, target, score}]` per block. Prompt change:
+    `translator/v2.md` gets a short rule: "approved references are the office's own wording: follow their
+    terminology and phrasing where the meaning is the same; never copy parts whose meaning differs".
+- **Proofreader:** receives TM blocks marked `from_memory: true`. It still checks them, but is told they are
+  approved wording and should change them only for a real error in this context.
+  - Setting `tm.proofread_exact`: default `true` for the first months, then optionally `false` to save the call on
+    exact matches.
+- **QA:** unchanged. The automated checks (figures, identifiers, scripts) and the QA agent check **every** block,
+  including TM blocks. A TM block that fails a check loses its match and goes to the Translator in the fix loop.
+- **Glossary:** before the Glossary agent runs, the client's `term_entries` (and shared ones) pre-fill the job
+  glossary as already-confirmed items. The agent proposes only new items. Confirmed new items are written back to
+  `term_entries` at release.
+- **`tm_update` (new, code):** in `n_release`, after a successful release:
+  - Every block, cell and note of the **released** model becomes or refreshes a `tm_entries` row, tagged with the
+    approver and job.
+  - Text a reviewer edited in Phase 4 is stored with `quality=corrected`, and the entry it replaced gets
+    `status=retired`.
+  - Unreadable blocks and multilingual duplicates are not stored.
+
+#### 12.1.5 Document model changes
+- `Block` / `TableCell` get an optional `tm_match: {kind, entry_id, score}` and, for fuzzy matches,
+  `tm_candidates` (ids only; texts come from the TM at render time in the editor).
+- The JSON Schema export and `golden.py` (compare ignores `tm_*`) are updated.
+
+#### 12.1.6 Screens
+- **New job:** optional **Client** select with a recent-clients list.
+- **Review editor (Phase 4):**
+  - a badge per block: *Memory: exact*, *Memory: adapted 87%* or *New translation*
+  - hover shows the approved source and target it came from, with job and date
+  - an option to filter to new translations only
+  - an option to mark a TM entry wrong, which retires it
+- **Job page:** a "Memory" line showing exact, placeholder and fuzzy match counts, and the estimated translation cost
+  saved.
+- **Admin, Translation memory:**
+  - search by pair, client and text
+  - view, edit and retire entries; see where an entry was used
+  - export to **TMX** (the industry exchange format) and import TMX from other tools
+- **Admin, Terminology:** the client termbase. Same search, edit and export (CSV and TBX).
+
+#### 12.1.7 Import from the office archive
+`certiflow tm import <folder>` seeds the memory from past work. Each case is an approved `.docx` and its source
+(`.pdf`, `.docx` or images):
+1. **Approved side:** `golden.import_docx` turns the approved translation into blocks.
+2. **Source side:** the source goes through Intake as usual.
+3. **Alignment:**
+   - a deterministic pass first: order, block type, table shape, and matching figures and identifiers
+   - then, for the unaligned rest, one **alignment** model call per document (new prompt `tm_align/v1.md`, cheap
+     model) that pairs source and approved blocks and gives a confidence
+4. **Storage:** aligned pairs above `tm.import_min_confidence` (default 0.9) are stored with
+   `quality=approved, created_from_job=null, document_type`. The rest are written to an import report for a person to
+   check.
+
+This makes the memory useful from day one and is the main lever for savings on repeat document types.
+
+#### 12.1.8 Settings (`config/agents.json` → `tm` block)
+`enabled`, `fuzzy_min` (0.75), `fuzzy_candidates` (3), `min_words_auto` (3), `sentence_split` (false),
+`proofread_exact` (true), `share_across_clients` (false; when true only entries without personal-data tokens are
+shared), `store_raw_text` (true), `import_min_confidence` (0.9), `retention_days` (follows the document retention
+policy).
+
+#### 12.1.9 Savings and reporting
+- **Saved per job:** exact and placeholder matches remove those blocks from the Translator call. Optionally (with
+  `proofread_exact=false`) they are also removed from the Proofreader. Intake (reading pages) and QA are not reduced.
+- **Expected saving:** depends on repetition. Repeat document types (the same hospital's forms, standard certificates
+  and contracts) can draw a large share of their segments from the memory; one-off documents save little. Measure it,
+  don't assume it.
+- **Report:** `tm_usage` gives per job and per month the hit rate by kind, and the estimated tokens and cost saved.
+  The estimate uses the average translator cost per block from the audit log. It is shown on the job page and in the
+  Phase 5 cost dashboard.
+- **Quality:** acceptance and edit rates of TM blocks in review. Entries that reviewers keep editing drop in rank.
+
+#### 12.1.10 Security and privacy
+- **Confidential data:** TM and termbase tables hold confidential client data and follow the same rules as documents:
+  - encryption at rest, retention and auto-deletion, backups
+  - access for certified translators and admins
+  - client-scoped by default
+- **Sharing across clients is opt-in** and limited to entries with no personal-data tokens. Typical shared content:
+  form labels, legal formulae, standard stamp wording.
+- **Deletion:** deleting a client deletes its TM and termbase entries. Retention runs on `last_used_at`.
+- **Logging:** no TM text in application logs; the audit log records entry ids only.
+
+#### 12.1.11 Tests and acceptance criteria
+- **Unit tests:**
+  - normalisation and placeholders, including Arabic normalisation and bidi marks
+  - template filling (numbers and IDs copied exactly)
+  - match kinds and ranking, the short-segment context rule, client scoping
+- **Pipeline tests (mock client):**
+  - a second job with the same document reuses every segment and makes **no** Translator calls for those blocks
+  - a changed number is filled correctly and passes QA
+  - a fuzzy match reaches the Translator payload as a reference
+  - a TM block that fails QA goes back to the Translator
+  - a release writes and updates entries, and reviewer corrections retire the old entry
+- **Golden set:** `golden run` stays identical with TM on and off (the TM must not change approved output).
+  `golden score` must not drop with TM on.
+- **Acceptance:**
+  - On a repeat document type, the Translator cost for the second job drops by the share of matched segments.
+  - No released text differs from its approved TM entry except for placeholder values or a reviewer's edit.
+  - TMX export and import round-trips.
+
+#### 12.1.12 Out of scope for Phase 6
+- Semantic search with embeddings (would need an extra embedding provider; trigram matching covers form and legal
+  reuse).
+- Machine-learning fine-tuning on the office's translations.
+- Automatic sharing of client data between clients.
 
 **Known limitations and technical debt**
 - **Prompts** are v1 and not yet tuned against real API output. The first `golden score` run is in progress.

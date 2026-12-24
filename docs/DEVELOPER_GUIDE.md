@@ -166,3 +166,15 @@ Dockerfile, docker-compose.yml, docker/entrypoint.sh, .env.example
 3. **Side-by-side editor page** in `web/src/pages/Review.tsx`, using the existing `DocModel` types.
 4. **PDF preview before approval:** build the package into a preview folder without a release record.
 5. **Tests** for each endpoint (`tests/test_web.py` patterns) and a Playwright walkthrough in CI.
+
+## 8. Later: Phase 6 (translation memory)
+
+The design is in `docs/SPEC.md` §12.1:
+- new tables (`clients`, `tm_entries`, `tm_usage`, `term_entries`)
+- a `certiflow/tm/` package (segment, lookup, update, import, TMX)
+- two code steps in the pipeline (`tm_lookup` before `translate`, `tm_update` at release)
+- `translator/v2.md`
+- the screens
+- the tests and acceptance criteria
+
+Build it after the Phase 4 review editor, which it depends on.
