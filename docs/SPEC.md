@@ -592,6 +592,8 @@ holds the office assets as secrets.
 
 ### 12.1 Phase 6 design: translation memory (TM) and client terminology
 
+> **Full implementation handover:** `docs/PHASE6_TRANSLATION_MEMORY.md` (self-contained, with interfaces, migration, API, build order, tests and acceptance criteria). This section is the summary.
+
 **Goal.** Reuse the office's own approved translations. A text that was translated and approved before is not paid
 for again and reads exactly as the office approved it; similar text is adapted from the approved version. Every
 approved job makes the memory better.

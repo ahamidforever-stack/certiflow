@@ -10,6 +10,7 @@ Status: **Phase 3 (web app)**.
   deployment, roadmap)
 - `docs/DEVELOPER_GUIDE.md`: setup, running, tests, code map, conventions
 - `docs/BRIEF.md`: the original product requirements
+- `docs/PHASE6_TRANSLATION_MEMORY.md`: implementation handover for Phase 6 (translation memory, client terminology)
 - More: `docs/ARCHITECTURE.md`, `docs/PROMPT_VERSIONING.md`, `docs/openapi.json`, `docs/document.schema.json`
 
 ## Setup
