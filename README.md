@@ -15,6 +15,9 @@ Status: **Phase 3 (web app)**.
 - `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md`: implementation handover for Phase 8 (document-type playbooks)
 - `docs/PHASE9_NAMES_AND_AUTHORITY_RULES.md`: implementation handover for Phase 9 (names, cases, authority rules)
 - `docs/PHASE10_SCAN_GATE_AND_HIGH_STAKES.md`: implementation handover for Phase 10 (scan quality gate, high-stakes mode)
+- `docs/PHASE11_VERIFIABLE_CERTIFICATES.md`: implementation handover for Phase 11 (verifiable certificates)
+- `docs/PHASE12_CLIENT_PORTAL_AND_QUOTES.md`: implementation handover for Phase 12 (client portal, quotes, intake channels)
+- `docs/PHASE13_WORKFLOW_AND_INTEGRATIONS.md`: implementation handover for Phase 13 (workflow and integrations)
 - More: `docs/ARCHITECTURE.md`, `docs/PROMPT_VERSIONING.md`, `docs/openapi.json`, `docs/document.schema.json`
 
 ## Setup

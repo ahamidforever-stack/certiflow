@@ -101,6 +101,9 @@ Legend: ✅ done and tested · 🟡 partial / different from brief (see notes) �
 | (new) | Document-type playbooks (detection, standard labels, required fields, layout) | ⬜ | Phase 8, `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md` |
 | (new) | Names from ID documents, cases, receiving-authority rules | ⬜ | Phase 9, `docs/PHASE9_NAMES_AND_AUTHORITY_RULES.md` |
 | (new) | Scan quality gate, double reading of figures, high-stakes mode | ⬜ | Phase 10, `docs/PHASE10_SCAN_GATE_AND_HIGH_STAKES.md` |
+| (new) | Verifiable certificates (number, QR verification page, PDF digital signature, revocation) | ⬜ | Phase 11, `docs/PHASE11_VERIFIABLE_CERTIFICATES.md` |
+| (new) | Client portal, quotes, payments, email/WhatsApp intake | ⬜ | Phase 12, `docs/PHASE12_CLIENT_PORTAL_AND_QUOTES.md` |
+| (new) | Workflow (tasks, assignment, deadlines, notifications) and integrations (outbox, adapters, public API) | ⬜ | Phase 13, `docs/PHASE13_WORKFLOW_AND_INTEGRATIONS.md` |
 
 ---
 
@@ -798,6 +801,21 @@ Every page is graded for quality, with reasons, and enhanced for reading only; t
 the PDF. Unusable pages stop the job for a decision (replace, continue with a reason, or mark illegible), and every
 figure is read twice. An optional high-stakes mode adds an independent back-translation compared for meaning, an
 optional second translation with adjudication, and a second reviewer before release.
+
+**Phase 11: verifiable certificates.** Full handover: `docs/PHASE11_VERIFIABLE_CERTIFICATES.md`. Each released
+document gets a certificate number and a QR code linking to a public verification page: status, issue details, and a
+file check in the browser. The PDF can optionally carry a PAdES digital signature. Certificates can be revoked or
+superseded by a corrected re-issue.
+
+**Phase 12: client portal and quotes.** Full handover: `docs/PHASE12_CLIENT_PORTAL_AND_QUOTES.md`. Clients upload,
+get an instant quote from office pricing rules, accept and pay (adapter; manual by default), confirm name spellings,
+follow the status and download. Orders become jobs after staff confirmation, including the stamp. Intake by email
+and, optionally, WhatsApp.
+
+**Phase 13: workflow and integrations.** Full handover: `docs/PHASE13_WORKFLOW_AND_INTEGRATIONS.md`. Human tasks for
+every gate, with assignment by skills and load, deadlines on the office calendar, at-risk alerts, notifications and
+an operations dashboard. A transactional outbox with adapters for accounting, TMS and storage (only for systems the
+office names), plus generic webhook, CSV and folder adapters and a public API with scoped keys.
 
 **Known limitations and technical debt**
 - **Prompts** are v1 and not yet tuned against real API output. The first `golden score` run is in progress.
