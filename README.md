@@ -11,6 +11,8 @@ Status: **Phase 3 (web app)**.
 - `docs/DEVELOPER_GUIDE.md`: setup, running, tests, code map, conventions
 - `docs/BRIEF.md`: the original product requirements
 - `docs/PHASE6_TRANSLATION_MEMORY.md`: implementation handover for Phase 6 (translation memory, client terminology)
+- `docs/PHASE7_LEARNING_FROM_CORRECTIONS.md`: implementation handover for Phase 7 (quality feedback loop)
+- `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md`: implementation handover for Phase 8 (document-type playbooks)
 - More: `docs/ARCHITECTURE.md`, `docs/PROMPT_VERSIONING.md`, `docs/openapi.json`, `docs/document.schema.json`
 
 ## Setup

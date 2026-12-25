@@ -97,6 +97,8 @@ Legend: ✅ done and tested · 🟡 partial / different from brief (see notes) �
 | 9 | Builder tests across the pair matrix, stamp overlap tests | ✅ | 64 tests |
 | 9 | Golden set per pair + scoring harness | ✅ | `certiflow golden run|score` |
 | (new) | Translation memory and client terminology (reuse of approved translations) | ⬜ | Phase 6, designed in §12.1 |
+| (new) | Learning from corrections (quality metrics, proposals, evaluation gate) | ⬜ | Phase 7, `docs/PHASE7_LEARNING_FROM_CORRECTIONS.md` |
+| (new) | Document-type playbooks (detection, standard labels, required fields, layout) | ⬜ | Phase 8, `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md` |
 
 ---
 
@@ -772,6 +774,16 @@ policy).
   reuse).
 - Machine-learning fine-tuning on the office's translations.
 - Automatic sharing of client data between clients.
+
+**Phase 7: learning from corrections.** Full handover: `docs/PHASE7_LEARNING_FROM_CORRECTIONS.md`. Reviewer
+corrections are captured at release and classified; a quality dashboard shows the trends. Recurring corrections
+become proposals (glossary terms, style or playbook rules, prompt changes), which go live only after human approval
+and an evaluation gate on the golden set and replay cases.
+
+**Phase 8: document-type playbooks.** Full handover: `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md`. Each document's type
+is detected (birth certificate, Emirates ID, passport, medical report, court judgment, …). The type's playbook then
+applies: standard field labels and formulas, required fields and elements checked by QA, a layout recipe, and
+type-specific notes for each agent. Without a confident match, documents use the generic behaviour.
 
 **Known limitations and technical debt**
 - **Prompts** are v1 and not yet tuned against real API output. The first `golden score` run is in progress.
