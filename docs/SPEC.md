@@ -99,6 +99,8 @@ Legend: ✅ done and tested · 🟡 partial / different from brief (see notes) �
 | (new) | Translation memory and client terminology (reuse of approved translations) | ⬜ | Phase 6, designed in §12.1 |
 | (new) | Learning from corrections (quality metrics, proposals, evaluation gate) | ⬜ | Phase 7, `docs/PHASE7_LEARNING_FROM_CORRECTIONS.md` |
 | (new) | Document-type playbooks (detection, standard labels, required fields, layout) | ⬜ | Phase 8, `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md` |
+| (new) | Names from ID documents, cases, receiving-authority rules | ⬜ | Phase 9, `docs/PHASE9_NAMES_AND_AUTHORITY_RULES.md` |
+| (new) | Scan quality gate, double reading of figures, high-stakes mode | ⬜ | Phase 10, `docs/PHASE10_SCAN_GATE_AND_HIGH_STAKES.md` |
 
 ---
 
@@ -784,6 +786,18 @@ and an evaluation gate on the golden set and replay cases.
 is detected (birth certificate, Emirates ID, passport, medical report, court judgment, …). The type's playbook then
 applies: standard field labels and formulas, required fields and elements checked by QA, a layout recipe, and
 type-specific notes for each agent. Without a confident match, documents use the generic behaviour.
+
+**Phase 9: names and receiving-authority rules.** Full handover: `docs/PHASE9_NAMES_AND_AUTHORITY_RULES.md`. Client
+ID documents (passport MRZ with check digits, Emirates ID) give the authoritative spelling of names. A case registry
+keeps each person's names identical across documents and jobs. Receiving-authority requirements (stamp kind,
+declaration, page marking, date and digit format, name rules) are data files confirmed by the office, applied by the
+Builder and checked by QA.
+
+**Phase 10: scan quality gate and high-stakes mode.** Full handover: `docs/PHASE10_SCAN_GATE_AND_HIGH_STAKES.md`.
+Every page is graded for quality, with reasons, and enhanced for reading only; the original pages stay unaltered in
+the PDF. Unusable pages stop the job for a decision (replace, continue with a reason, or mark illegible), and every
+figure is read twice. An optional high-stakes mode adds an independent back-translation compared for meaning, an
+optional second translation with adjudication, and a second reviewer before release.
 
 **Known limitations and technical debt**
 - **Prompts** are v1 and not yet tuned against real API output. The first `golden score` run is in progress.

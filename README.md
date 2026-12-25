@@ -13,6 +13,8 @@ Status: **Phase 3 (web app)**.
 - `docs/PHASE6_TRANSLATION_MEMORY.md`: implementation handover for Phase 6 (translation memory, client terminology)
 - `docs/PHASE7_LEARNING_FROM_CORRECTIONS.md`: implementation handover for Phase 7 (quality feedback loop)
 - `docs/PHASE8_DOCUMENT_TYPE_PLAYBOOKS.md`: implementation handover for Phase 8 (document-type playbooks)
+- `docs/PHASE9_NAMES_AND_AUTHORITY_RULES.md`: implementation handover for Phase 9 (names, cases, authority rules)
+- `docs/PHASE10_SCAN_GATE_AND_HIGH_STAKES.md`: implementation handover for Phase 10 (scan quality gate, high-stakes mode)
 - More: `docs/ARCHITECTURE.md`, `docs/PROMPT_VERSIONING.md`, `docs/openapi.json`, `docs/document.schema.json`
 
 ## Setup
