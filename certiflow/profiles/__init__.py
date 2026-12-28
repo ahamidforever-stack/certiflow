@@ -7,6 +7,7 @@ OCR pack. No code change.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
@@ -150,6 +151,22 @@ def get_profile(code: str) -> LanguageProfile:
         return _load_all()[code]
     except KeyError:
         raise KeyError(f"no language profile for '{code}'; add certiflow/profiles/data/{code}.json") from None
+
+
+def language_code(name: str) -> str:
+    """The profile code for a language as a model may write it: "en", "EN", "en-GB", "eng", "English" or the
+    native name. An unknown language is returned as is, so ``get_profile`` still reports it clearly."""
+    raw = name.strip()
+    key = raw.casefold()
+    profiles = _load_all()
+    for k in (key, re.split(r"[-_]", key)[0]):
+        if k in profiles:
+            return k
+    for p in profiles.values():
+        display = p.display_name.casefold()
+        if key in (display, display.split(" (")[0], p.native_name.casefold(), p.ocr_pack.casefold()):
+            return p.code
+    return raw
 
 
 def all_profiles() -> list[LanguageProfile]:
