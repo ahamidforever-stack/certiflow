@@ -30,7 +30,7 @@ from ..assets import AssetLibrary
 from ..builder.package import ReleaseBlocked, build_package, zip_batch
 from ..llm.client import LLMClient
 from ..model import BlockStatus, BlockType, Document, GlossaryEntry, JobSpec, Severity
-from ..profiles import resolve_pair
+from ..profiles import language_code, resolve_pair
 from ..settings import Settings, load
 
 
@@ -110,7 +110,14 @@ class Job:
 
     def load_doc(self, doc_id: str, stage: str) -> Optional[Document]:
         p = self.doc_path(doc_id, stage)
-        return Document.model_validate_json(p.read_text("utf-8")) if p.exists() else None
+        if not p.exists():
+            return None
+        doc = Document.model_validate_json(p.read_text("utf-8"))
+        # Intakes saved before the detected language was normalised may hold a name ("English") instead of a code.
+        code = language_code(doc.source_language)
+        if code != doc.source_language:
+            doc.source_language = code
+        return doc
 
     def glossary(self) -> list[GlossaryEntry]:
         p = self.dir / "glossary.json"

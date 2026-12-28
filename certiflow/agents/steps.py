@@ -16,6 +16,7 @@ from ..llm.client import Image, LLMError
 from ..model import (Block, BlockStatus, BlockType, Document, Flag, GlossaryEntry, HistoryEntry, NoteKind, PageInfo,
                      Severity, TableCell, TableRow, UnreadableReason)
 from ..ocr import PageScan, crop_norm, jpeg_bytes, scan_document
+from ..profiles import language_code
 from ..qa.scan import figures_added, figures_match, identifiers_match, leftover_source_script, stray_punctuation
 from .base import AgentContext, call_agent
 from .contracts import (AssistOut, FormatterOut, GlossaryOut, IntakePageOut, ProofreaderOut, QAIssue, QAOut, SourceBlockOut,
@@ -71,8 +72,9 @@ def intake(ctx: AgentContext, src: Path, doc_id: str, title: str, source_languag
     prev_tail = ""
     for scan in scans:
         out = _intake_page(ctx, scan, len(scans), prev_tail)
-        langs.update(out.languages)
-        pages.append(PageInfo(number=scan.number, languages=out.languages, rotation=out.rotation_needed,
+        page_langs = list(dict.fromkeys(language_code(x) for x in out.languages if x.strip()))
+        langs.update(page_langs)
+        pages.append(PageInfo(number=scan.number, languages=page_langs, rotation=out.rotation_needed,
                               orientation="landscape" if scan.image.width > scan.image.height else "portrait",
                               has_stamp=out.has_stamp, has_signature=out.has_signature,
                               has_handwriting=out.has_handwriting, has_table=out.has_table,
