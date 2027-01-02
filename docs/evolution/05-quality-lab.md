@@ -173,7 +173,7 @@ before every run and asks for confirmation.
 | 2. Phase 8 cost experiments | 2 variants (translator effort medium; compact JSON + loop rule) × lab set | ≈ $8 | **$10** |
 | **Total Phase 8** | | **≈ $23** | **$30** |
 
-Later phases ask for their own cap (expected Phase 9 ≈ $5, Phase 12 ≈ $15-$25 for its experiments). Revised
+Later phases ask for their own cap (expected Phase 9 ≈ $5, Phase 15 ≈ $15-$25 for its experiments). Revised
 2026-11-30 to the available lab set (§1); the earlier $80 plan assumed 10 new golden cases.
 
 ### Budget guard (built in Phase 8, before the first paid run)

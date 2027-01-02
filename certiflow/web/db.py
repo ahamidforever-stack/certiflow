@@ -96,6 +96,14 @@ class LlmUsage(Base):
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    loop: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)   # fix-loop round; 0 = first pass, NULL = not known yet
+
+
+class JobQuality(Base):
+    """Review effort of a released job: numbers only (``evaluation.effort`` + review times), no text, no user."""
+    __tablename__ = "job_quality"
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class ClientTerm(Base):

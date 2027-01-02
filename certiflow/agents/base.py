@@ -84,6 +84,7 @@ class AgentContext:
     glossary: list[GlossaryEntry] = field(default_factory=list)
     job_id: str = ""
     document_id: str = ""
+    loop: int = 0            # fix-loop round of the calls being made (0 = first pass), for the cost report
 
 
 def lang_vars(ctx: AgentContext) -> dict[str, str]:
@@ -125,7 +126,7 @@ def call_agent(ctx: AgentContext, agent: str, output: type[BaseModel], payload: 
         raise
     ctx.audit.record({
         "kind": "llm_call", "at": _now(), "job": ctx.job_id, "document": ctx.document_id, "agent": agent,
-        "model": res.model, "prompt_version": st.prompt_version, "effort": st.effort, "usage": res.usage,
+        "loop": ctx.loop, "model": res.model, "prompt_version": st.prompt_version, "effort": st.effort, "usage": res.usage,
         "cost_usd": round(ctx.settings.cost(res.model, res.usage), 6), "latency_s": round(res.latency_s, 2),
         "retries": res.retries, "request_id": res.request_id,
         "prompt": {"system_chars": len(system_text), "user": user_text}, "response": res.raw_text,

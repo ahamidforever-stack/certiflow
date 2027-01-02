@@ -2,9 +2,9 @@
 
 Read this first in a new session.
 
-**Evolution plan:** `docs/evolution/README.md` (assessment, target architecture, Phases 7-13, decisions, tracker,
-$2.44 job investigation). **Phase 7 approved 2026-11-30 and in progress** on `claude/phase7-release-safety`
-(`docs/DEVELOPER_GUIDE.md` §9). Phases 8+ wait for approval. **No paid API runs without the owner's explicit
+**Evolution plan:** `docs/evolution/README.md` (assessment, target architecture, Phases 7-16, decisions, tracker,
+$2.44 job investigation). Phase 7 is merged. **Approved 2027-01-02: Phases 8, 9 and 10** (new order, table at the top
+of `04-roadmap.md`), built and tested with the mock client. Phases 11+ wait for approval. **No paid API runs without the owner's explicit
 approval.** The office golden set (`inputs/golden_set/`) is **not on this machine**, and the owner will not supply
 more documents now: evaluate with the resources listed in `docs/evolution/05-quality-lab.md` §1.
 

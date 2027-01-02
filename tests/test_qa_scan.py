@@ -73,3 +73,21 @@ def test_long_text_column_gets_the_width():
     # an ordinary table keeps its widths
     b2 = b.model_copy(update={"column_widths": [3.0, 1.0]})
     assert _balanced_widths(b2, b2.column_widths, 2) == [3.0, 1.0]
+
+
+def test_number_inside_a_longer_number_is_not_a_match():
+    # lost: the 20 of the date is not "present" because 2026 contains it
+    assert [f.detail for f in figures_match(_doc("20 December 2026", "ديسمبر 2026"))] == ["20"]
+    # changed: 150 became 15, and 5 became 50 (Eastern Arabic digits too)
+    d = _doc("Paid 150 on 3 May", "دفع 15 في 3 مايو")
+    assert [f.detail for f in figures_match(d)] == ["150"]
+    assert [f.detail for f in figures_added(d)] == ["15"]
+    d = _doc("5 tablets", "٥٠ قرصاً")
+    assert [f.detail for f in figures_match(d)] == ["5"]
+    assert [f.detail for f in figures_added(d)] == ["50"]
+
+
+def test_whole_numbers_next_to_letters_and_punctuation_still_match():
+    d = _doc("20 December 2026, 7.5MG, (65%), 1909H", "٢٠ ديسمبر ٢٠٢٦، 7.5ملغ، (65%)، 19:09")
+    assert figures_match(d) == []
+    assert figures_added(d) == []

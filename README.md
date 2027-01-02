@@ -54,7 +54,7 @@ certiflow job status jobs/J001          # stages, open flags, cost per agent
 ```
 
 The pipeline runs Intake (OCR plus a vision check), then the Glossary step, where it pauses for a person to confirm.
-It then runs Translator, Proofreader and QA (blockers loop back to the Translator, at most twice), then the Formatter,
+It then runs Translator, Proofreader and QA (errors found by the automatic checks go back to the Translator once; the rest wait for a person), then the Formatter,
 and pauses again for the final review. Only after approval by a certified translator does the Builder apply the stamp
 and signature. A crashed job resumes where it stopped: `certiflow job resume jobs/J001`. Add `--mock` to any command to run
 offline with pseudo-translations (for testing only).

@@ -62,7 +62,7 @@ Legend: ✅ done and tested · 🟡 partial / different from brief (see notes) �
 | 3 | Agents: Intake, Glossary, Translator, Proofreader, QA, Formatter | ✅ | Prompt quality not yet tuned on real API runs (see §13) |
 | 3 | Builder deterministic, never LLM-written XML | ✅ | |
 | 3 | Human final review with side-by-side editor | 🟡 | Approval gate works; editor is a read-only preview; the side-by-side editor is Phase 4 |
-| 3 | QA loop max 2, then flag for human | ✅ | Unresolved blockers block the release |
+| 3 | QA loop max 2, then flag for human | ✅ | One AI attempt per finding, stops without progress (Phase 8). Unresolved blockers block the release |
 | 3 | Chunking with overlap, shared glossary | ✅ | Units of at most 40 blocks or 20 pages, 3 blocks of context, recombined into one document (§5.5) |
 | 3 | Glossary confirmed once per batch | ✅ | One glossary per job; per-pair glossaries in mixed batches are open |
 | 3 | Glossary memory per client | ✅ | Phase 5: confirmed terms reused in the client's next jobs |
@@ -293,6 +293,8 @@ document.
    file and one integrated PDF.
 5. **Failures:** a unit that fails is retried on its own; finished units are kept on disk, so a long job resumes where
    it stopped. The QA fix loop re-translates only the blocks with blockers, not whole units.
+   Only findings marked `ai_fix` in `config/issue_policy.json` are sent back, once each; meaning problems reported by
+   the AI reviewer go straight to the translator.
 
 Units of one document run **in sequence** (each needs the previous unit's ending as context). Different documents in
 a batch run in parallel. Possible later optimisation: run units in parallel with a glossary-only context, trading a

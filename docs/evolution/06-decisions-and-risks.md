@@ -32,7 +32,7 @@
 - **Context.** Need reuse of approved segments; dev runs SQLite, prod PostgreSQL; volume is small.
 - **Options.** (a) Table + hash lookup + Python fuzzy (`rapidfuzz`) on a scoped candidate set; (b) PostgreSQL
   `pg_trgm`; (c) pgvector embeddings; (d) external TM product.
-- **Recommended.** (a) now; (b) when candidate sets get large; (c) only with evidence (Phase 13).
+- **Recommended.** (a) now; (b) when candidate sets get large; (c) only with evidence (Phase 16).
 - **Reasoning.** Works on both databases, deterministic, explainable, no extra service, no embedding provider (no
   extra data sharing).
 - **Trade-offs.** Fuzzy on large TMs is slower in Python; semantic paraphrases are missed.
@@ -93,13 +93,13 @@
 ### ADR-14: A finding is closed by evidence, not by a click
 - **Recommended.** Deterministic findings are recomputed state: open while the check fails, `fixed`/`auto_resolved`
   when it passes. A human click without a passing check is an **override** (`not_an_error` / `accepted_as_is`) with a
-  reason, counted separately and never reported as fixed. AI QA findings close by targeted re-check (Phase 10).
+  reason, counted separately and never reported as fixed. AI QA findings close by targeted re-check (Phase 14).
 - **Trade-offs.** Requires re-validation on every change (already planned, ADR-02).
 
 ### ADR-15: Automatic corrections only where meaning cannot change
 - **Recommended.** Deterministic fixes limited to typographic classes (D9); AI fixes only for `ai_fix` codes, only on
   affected blocks, limited attempts with a progress check; meaning-level findings are never rewritten automatically,
-  only proposed (Phase 10). No full-document retranslation because of a finding.
+  only proposed (Phase 14). No full-document retranslation because of a finding.
 
 ### ADR-16: Low-risk AI changes are accepted by default
 - **Recommended.** A change is auto-accepted unless the material classifier marks it (figures, identifiers, glossary
@@ -150,7 +150,7 @@ Status: **Decided** (owner answered) · **Recommended** (waiting for the owner's
 - **Recommended answer.** Not now. A new provider is considered only if the lab shows better quality per total cost
   **and** the office approves in writing the provider's data handling and location.
 - **Trade-offs.** Possible lower price per word elsewhere vs. a new confidentiality exposure and more test work.
-- **Roadmap impact.** Phase 13 only. No work before.
+- **Roadmap impact.** Phase 16 only. No work before.
 
 ### D5. Store approved translations in the database — **Decided: accepted in principle, with conditions**
 - **Owner's answer.** Acceptable subject to confidentiality, encryption, access control, isolation, retention and
@@ -187,7 +187,7 @@ Status: **Decided** (owner answered) · **Recommended** (waiting for the owner's
 - **Recommended answer.** Only: space before punctuation and doubled punctuation (not ellipses). Everything else
   needs a human or an AI fix that is re-checked.
 - **Trade-offs.** Few auto-fixes = fewer surprises in certified text vs. a few remaining minor notes.
-- **Roadmap impact.** Phase 7.2; more classes only via Phase 12 with data.
+- **Roadmap impact.** Phase 7.2; more classes only via Phase 15 with data.
 
 ### D10. Auto-accept low-risk AI changes — Recommended
 - **Recommended answer.** Yes, with the material classifier (ADR-16); material changes reviewed per group.
@@ -222,7 +222,7 @@ Status: **Decided** (owner answered) · **Recommended** (waiting for the owner's
 | R7 | Golden set too small → wrong conclusions | High (today) | Medium | D1; report noise; no % claims | Lab report size | Office |
 | R8 | Validation false positives annoy reviewers | Medium | Medium | Golden-tuned rules; resolve with comment; D8 metric | False-positive rate | Engineering |
 | R9 | Bulk accept of AI changes without reading | **High (observed: 120 accepts in 53 s on the $2.44 job)** | Medium | Confirm dialog with count (Ph 7); figures/IDs highlighted; validation after accept | Accept-all rate | Translator |
-| R10 | Scope creep (template recognition, SaaS) delays core value | Medium | Medium | Phase 13 triggers only on evidence | Roadmap review | User |
+| R10 | Scope creep (template recognition, SaaS) delays core value | Medium | Medium | Phase 16 triggers only on evidence | Roadmap review | User |
 | R11 | Confidential text stored in more places (DB, proposals) | Medium | High | Same retention, purge, encrypted backups, no text in events | Retention tests | Engineering |
 | R12 | Intake table reading varies between runs | High | Medium | Run variance in lab; prompt/rule improvement; reviewer sees source boxes | Lab double runs | Engineering |
 | R13 | Paid runs exceed budget | Low | Low | D6 cap enforced in code (05 §8); mock by default | Lab spend log in 07 | Owner |
@@ -230,4 +230,4 @@ Status: **Decided** (owner answered) · **Recommended** (waiting for the owner's
 | R15 | Admin applies a translator's personal stamp | Possible today (`assets.can_use`, `stamp_for`, `approve`) | High | Owner-only policy (D3, Ph 7) | Tests; audit | Engineering |
 | R17 | Auto-accepted or auto-closed item hides a real error | Medium | High | Material classifier; only evidence closes findings; blockers never auto-dismissed; final human reading | Critical errors escaping validation (lab); reverts of auto-accepted changes | Engineering + translator |
 | R18 | Active-time tracking seen as surveillance | Medium | Low | Numbers per job only; staff informed (D7) | Feedback | Owner |
-| R16 | Crash mid-translation repeats paid work; docs claim otherwise | Medium | Low | Per-unit checkpoint (Ph 10); SPEC §5.5 corrected | Test AC10.1 | Engineering |
+| R16 | Crash mid-translation repeats paid work; docs claim otherwise | Medium | Low | Per-unit checkpoint (Ph 14); SPEC §5.5 corrected | Test AC14.1 | Engineering |

@@ -131,7 +131,7 @@ class CopilotTool(BaseModel):          # data, in certiflow/copilot/registry.py
     revalidate: bool = True
 ```
 
-First tools (Phase 10), all on existing agents and prompts: `retranslate` (translator), `improve_wording`
+First tools (Phase 14), all on existing agents and prompts: `retranslate` (translator), `improve_wording`
 (proofreader), `review_meaning` (qa), `ask` (assistant), `check_terms` (deterministic, no model). Later only if used:
 `unify_terms`, `find_missing`, `review_table`.
 
@@ -269,9 +269,9 @@ The vision's `ValidationIssue` maps onto the existing `Flag` (no second structur
 | Method | Path | Phase |
 |---|---|---|
 | GET/POST/PATCH | `/api/instructions` (scoped list, create, approve, retire) | 9 |
-| POST | `/api/jobs/{id}/documents/{d}/copilot` `{tool, scope, blocks?, page?, instruction}` → proposal id | 10 |
-| GET | `/api/jobs/{id}/documents/{d}/proposals/{pid}` | 10 |
-| POST | `…/proposals/{pid}/accept` `{blocks?}` · `…/reject` | 10 |
+| POST | `/api/jobs/{id}/documents/{d}/copilot` `{tool, scope, blocks?, page?, instruction}` → proposal id | 14 |
+| GET | `/api/jobs/{id}/documents/{d}/proposals/{pid}` | 14 |
+| POST | `…/proposals/{pid}/accept` `{blocks?}` · `…/reject` | 14 |
 | GET | `/api/jobs/{id}/documents/{d}/validation` (current findings, re-run on demand) | 7 |
 | GET/PATCH | `/api/tm` (search, approve for reuse, invalidate) | 11 |
 | GET | `/api/admin/quality` (edit rate, loops, blockers; numbers only) | 8 |
@@ -368,8 +368,8 @@ added inside existing screens; design rules from the `certiflow-ui` skill (logic
 **User journeys (new or changed).**
 1. *New Job with instructions (Phase 9):* drop files → pair → document type → "Instructions for this job" + list of
    saved rules that apply (office rules locked, optional ones switchable) → stamp → start.
-2. *Review with Copilot (Phase 10):* open review → **quality summary** (Phase 7.2): blockers, grouped decisions, notes,
-   "fixed automatically" → decision cards (one click per group) → checklist sorted by risk (Phase 12) → select blocks / page / cell →
+2. *Review with Copilot (Phase 14):* open review → **quality summary** (Phase 7.2): blockers, grouped decisions, notes,
+   "fixed automatically" → decision cards (one click per group) → checklist sorted by risk (Phase 15) → select blocks / page / cell →
    Copilot panel: action + instruction → progress → diff per block with validation badges → accept some/all →
    blocks re-checked → approve (dialog shows the version hash).
 3. *Knowledge (Phase 11):* after release → "N sentences can be saved for reuse" → Knowledge screen → approve for

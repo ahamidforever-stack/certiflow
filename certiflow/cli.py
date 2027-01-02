@@ -256,9 +256,11 @@ def cmd_web(args) -> int:
         ac.set_main_option("sqlalchemy.url", cfg.database_url)
         command.upgrade(ac, "head")
         from .web.db import session_factory
+        from .web.quality import backfill as quality_backfill
         from .web.usage import backfill
         with session_factory(cfg.database_url)() as s:     # cost dashboard: copy usage of older jobs once
             n = backfill(s, cfg.jobs_dir)
+            quality_backfill(s, cfg.jobs_dir)
             s.commit()
         print("database ready:", cfg.database_url.split("@")[-1] + (f" (usage of {n} jobs added)" if n else ""))
         return 0
@@ -303,6 +305,19 @@ def cmd_web(args) -> int:
             out.unlink(missing_ok=True)
             sys.exit(f"cannot decrypt: {e}")
         print("decrypted:", out)
+        return 0
+    if args.action == "recheck":
+        from sqlalchemy import select
+        from .web.db import Job as JobRow, session_factory
+        from .web.quality import recheck
+        with session_factory(cfg.database_url)() as s:
+            rows = [r.id for r in s.scalars(select(JobRow).where(JobRow.status == "waiting_review"))
+                    if args.job in (None, r.id)]
+        if args.job and not rows:
+            sys.exit(f"{args.job} is not waiting for review")
+        for jid in rows:
+            for doc, (a, b) in recheck(cfg.jobs_dir / jid, args.dry_run).items():
+                print(f"{jid} {doc}: blocks with blockers {a} -> {b}" + (" (dry run, nothing saved)" if args.dry_run else ""))
         return 0
     if args.action == "purge":
         from .web.app import AUDIT_KEYS
@@ -422,7 +437,9 @@ def main(argv=None) -> int:
     jb.set_defaults(fn=cmd_job)
 
     wb = sub.add_parser("web", help="web app: init-db / create-user / serve")
-    wb.add_argument("action", choices=["init-db", "create-user", "serve", "backup", "decrypt-backup", "purge"])
+    wb.add_argument("action", choices=["init-db", "create-user", "serve", "backup", "decrypt-backup", "purge", "recheck"])
+    wb.add_argument("--job", help="recheck: one job id (default: every job that waits for review)")
+    wb.add_argument("--dry-run", action="store_true", help="recheck: show the result, save nothing")
     wb.add_argument("username", nargs="?")
     wb.add_argument("--role", default="certified_translator")
     wb.add_argument("--name")
@@ -434,10 +451,10 @@ def main(argv=None) -> int:
     wb.add_argument("--out", help="decrypt-backup: where to write the .tar.gz")
     wb.set_defaults(fn=cmd_web)
 
-    lb = sub.add_parser("lab", help="Quality Lab, offline: replay stored jobs through the review policy")
-    lb.add_argument("action", choices=["replay"])
+    lb = sub.add_parser("lab", help="Quality Lab, offline: replay (review policy), effort (human changes), calibrate (reliability of the checks)")
+    lb.add_argument("action", choices=["replay", "effort", "calibrate"])
     lb.add_argument("job_dirs", nargs="+")
-    lb.set_defaults(fn=lambda a: __import__("certiflow.evaluation.replay", fromlist=["main"]).main(a.job_dirs))
+    lb.set_defaults(fn=lambda a: __import__(f"certiflow.evaluation.{a.action}", fromlist=["main"]).main(a.job_dirs))
 
     sc = sub.add_parser("schema")
     sc.add_argument("out", nargs="?")

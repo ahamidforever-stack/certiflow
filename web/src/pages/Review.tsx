@@ -136,16 +136,28 @@ export default function Review() {
   const resolveAll = () =>
     apply(api.resolveAll(id, doc)).then((ok) => { if (ok) toast.success(t("qsToastResolvedAll")); return ok; });
 
-  // Workload metric (numbers only): review-screen actions, reported every minute and when leaving.
+  // Workload metrics (numbers only, stored per job): review-screen actions and active seconds, reported every minute
+  // and when leaving. A second is active while the tab is visible and there was input in the last 60 seconds.
   const clicks = useRef(0);
+  const seconds = useRef(0);
   useEffect(() => {
     const count = (e: Event) => { if ((e.target as HTMLElement | null)?.closest?.("button, a, [role=tab]")) clicks.current++; };
-    const flush = () => { const n = clicks.current; if (!n) return; clicks.current = 0; api.reportActivity(id, n).catch(() => { clicks.current += n; }); };
+    let lastInput = Date.now();
+    const input = () => { lastInput = Date.now(); };
+    const INPUTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"] as const;
+    INPUTS.forEach((e) => document.addEventListener(e, input, { capture: true, passive: true }));
+    const tick = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < 60_000) seconds.current += 5; }, 5_000);
+    const flush = () => {
+      const n = clicks.current, s = seconds.current;
+      if (!n && !s) return;
+      clicks.current = 0; seconds.current = 0;
+      api.reportActivity(id, n, s).catch(() => { clicks.current += n; seconds.current += s; });
+    };
     document.addEventListener("click", count, true);
     const h = window.setInterval(flush, 60_000);
     const hide = () => { if (document.visibilityState === "hidden") flush(); };
     document.addEventListener("visibilitychange", hide);
-    return () => { document.removeEventListener("click", count, true); document.removeEventListener("visibilitychange", hide); window.clearInterval(h); flush(); };
+    return () => { INPUTS.forEach((e) => document.removeEventListener(e, input, true)); window.clearInterval(tick); document.removeEventListener("click", count, true); document.removeEventListener("visibilitychange", hide); window.clearInterval(h); flush(); };
   }, [id]);
 
   const setDraft = (b: DocBlock, patch: Draft) => {
