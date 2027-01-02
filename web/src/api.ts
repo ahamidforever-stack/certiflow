@@ -50,10 +50,13 @@ export interface Usage { days: number; timezone: string; from: string; to: strin
   tiles: { today: number; week: number; month: number };
   total: { cost_usd: number; calls: number; jobs: number; input_tokens: number; output_tokens: number; cache_read_tokens: number };
   per_page_usd: number | null; pages: number;
+  review?: { jobs: number; blocks: number; blocks_edited: number; actions: number; timed_jobs: number; active_seconds_per_page: number | null;
+    rules: { code: string; shown: number; not_an_error: number }[] };
+  loops?: { cost_usd: number; calls: number; share: number | null };
   by_day: { day: string; cost_usd: number; calls: number }[]; by_agent: UsageAgent[];
   by_model: { model: string; calls: number; cost_usd: number }[];
   by_user: { username: string; name: string; jobs: number; cost_usd: number }[];
-  top_jobs: { id: string; title: string; status: string; pages: number | null; by: string; cost_usd: number; calls: number }[] }
+  top_jobs: { id: string; title: string; status: string; pages: number | null; by: string; cost_usd: number; calls: number; loop_usd?: number }[] }
 export interface SessionInfo { id: string; created_at: string; last_seen_at: string; ip: string; user_agent: string; current: boolean }
 
 export class ApiError extends Error {
@@ -147,7 +150,7 @@ export const api = {
     req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/changes/decide`, { group, decision }),
   resolveAll: (id: string, key: string, reason = "") =>
     req<ReviewResult>("POST", `/api/jobs/${id}/documents/${key}/resolve-all`, { reason }),
-  reportActivity: (id: string, clicks: number) => req<{ ok: boolean }>("POST", `/api/jobs/${id}/activity`, { clicks }),
+  reportActivity: (id: string, clicks: number, seconds: number) => req<{ ok: boolean }>("POST", `/api/jobs/${id}/activity`, { clicks, seconds }),
   rerun: (id: string, key: string, agent: string, blocks: string[], instruction: string) =>
     req<{ ok: boolean }>("POST", `/api/jobs/${id}/documents/${key}/rerun`, { agent, blocks, instruction }),
   assist: (id: string, key: string, block: string, question: string) =>
@@ -173,7 +176,7 @@ export interface IssueGroup { key: string; tier: "blocker" | "decision" | "info"
 export interface ChangeGroup { key: string; actor: string; category: string; count: number; blocks: string[]; reasons: string[] }
 export interface QualitySummary { blocks: number; blockers: IssueGroup[]; decisions: IssueGroup[]; info: IssueGroup[];
   changes: ChangeGroup[]; done: { corrected_automatically: number; auto_resolved: number; fixed: number;
-    changes_accepted_automatically: number; overridden: number } }
+    changes_accepted_automatically: number; overridden: number }; time_counted?: boolean }
 export interface ReviewResult { stage: string; model: DocModel; open_blockers: string[]; summary?: QualitySummary }
 export interface AuditRecord { kind: string; at?: string; by?: string | null; agent?: string; stage?: string; status?: string;
   document?: string; block?: string; blocks?: string[] | number; action?: string; model?: string; prompt_version?: string;

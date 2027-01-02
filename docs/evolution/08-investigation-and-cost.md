@@ -114,14 +114,14 @@ Only the watermarked "PREVIEW - NOT CERTIFIED" PDF was built.
 |---|---|---|---|---|---|
 | C1 | Loops on false positives | Part A: $0.87 of $2.44 | Loop stop rule | Low | 8 |
 | C2 | Payload JSON is pretty-printed | `call_agent` uses `json.dumps(indent=1)`; compact JSON is 13-21 % shorter for translator/proofreader/QA/formatter user messages | `separators=(",",":")` | Very low (needs golden check) | 8 |
-| C3 | Same source + translation sent to proofreader and to QA | per-unit user messages 11-18k chars each | Experiment: merged review pass | **High** (quality) | 12 (lab first) |
+| C3 | Same source + translation sent to proofreader and to QA | per-unit user messages 11-18k chars each | Experiment: merged review pass | **High** (quality) | 15 (lab first) |
 | C4 | Translator effort "high" with adaptive thinking | Output tokens incl. thinking; config `translator.effort=high` | Experiment: effort medium on golden | Medium | 8 (lab) |
-| C5 | Formatter called for every block | 1-2 calls per document, 4-8 % | Rules first, model only for unclear blocks | Medium (layout) | 12 |
+| C5 | Formatter called for every block | 1-2 calls per document, 4-8 % | Rules first, model only for unclear blocks | Medium (layout) | 15 |
 | C6 | Loops re-send only the blocks being fixed, not whole units | `process_document` (`only=set(fixes)`) | No change needed | — | — |
 | C7 | Glossary in the system prompt → cache is per job | `lang_vars` puts `{glossary}` in the system prompt | Acceptable: cache works inside a job (cache reads present). Moving the glossary to the user message would allow cross-job caching but changes prompts; low value at current volume | — | not planned |
-| C8 | Vision on every page even with a text layer | `ocr.PageScan.text_layer`, intake always sends the image | Experiment on native PDFs without tables | Medium | 12 (lab) |
+| C8 | Vision on every page even with a text layer | `ocr.PageScan.text_layer`, intake always sends the image | Experiment on native PDFs without tables | Medium | 15 (lab) |
 | C9 | Validation retries | `retries=0` on all 35 calls | No problem found | — | — |
-| C10 | No per-unit checkpoint | `steps.translate` saves only after all units; SPEC §5.5 says finished units are kept (**doc/code mismatch**) | Save after each unit (needed for pause/resume too) | Low | 10 |
+| C10 | No per-unit checkpoint | `steps.translate` saves only after all units; SPEC §5.5 says finished units are kept (**doc/code mismatch**) | Save after each unit (needed for pause/resume too) | Low | 14 |
 
 ### Cost metrics to track from Phase 8
 

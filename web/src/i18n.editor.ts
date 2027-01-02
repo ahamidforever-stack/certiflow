@@ -27,6 +27,7 @@ export const editorEn = {
   edToastResolved: "Issue resolved", edToastRerun: "The agent is working on {n} block(s)",
   edSourceText: "Source text", edAgentWorking: "Agent working…",
   // Phase 7.2: quality summary (exception-based review)
+  qsTimeCounted: "Active time on this screen is counted for the job, not for you.",
   qsTitle: "Quality summary", qsChecked: "{n} blocks checked against the source.",
   qsAuto: "{n} handled automatically (corrected, re-checked or low-risk)", qsFixed: "{n} fixed by your edits and re-checked",
   qsOverridden: "{n} closed by a decision", qsReadyWithOpen: "No blockers. {n} item(s) are still open; they will be listed when you approve.",
@@ -80,6 +81,7 @@ export const editorAr: typeof editorEn = {
   edEditedMark: "معدّلة", edToastSaved: "تم الحفظ", edToastAccepted: "تم قبول التعديل", edToastRejected: "تم رفض التعديل",
   edToastResolved: "تم حلّ الملاحظة", edToastRerun: "يعمل الوكيل على {n} من الفقرات",
   edSourceText: "النص الأصلي", edAgentWorking: "الوكيل يعمل…",
+  qsTimeCounted: "يُحسب وقت العمل على هذه الشاشة للمهمة، لا لك شخصيًا.",
   qsTitle: "ملخص الجودة", qsChecked: "تم فحص {n} من المقاطع مقابل الأصل.",
   qsAuto: "{n} عولجت تلقائيًا (تصحيح أو إعادة فحص أو تغيير منخفض المخاطر)", qsFixed: "{n} صُحّحت بتعديلاتك وأُعيد فحصها",
   qsOverridden: "{n} أُغلقت بقرار", qsReadyWithOpen: "لا توجد عوائق. ما زال {n} من البنود مفتوحًا، وستُعرض عند الاعتماد.",

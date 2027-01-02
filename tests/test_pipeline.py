@@ -106,7 +106,7 @@ def test_unresolved_blocker_blocks_release(sources, lib_dir, tmp_path):
     job, _ = _run_job(tmp_path, lib_dir, sources["en"], "en", "ar", make_mock("ar", qa_issues=always))
     loops = [json.loads(l) for l in (job.dir / "audit.jsonl").read_text("utf-8").splitlines()
              if json.loads(l)["kind"] == "qa_loop"]
-    assert len(loops) == 2                               # max 2 loops, then flagged for the human
+    assert loops == []              # a meaning problem from the AI reviewer is never rewritten automatically (Phase 8)
     doc = job.load_doc("d01", "formatted")
     assert next(b for b in doc.blocks if b.id == "p1b01").status.value == "needs_review"
     with pytest.raises(ReleaseBlocked):

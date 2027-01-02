@@ -250,6 +250,7 @@ def _apply_translation(b: Block, t, actor: str, reason: str, source: Optional[st
     if b.rows:
         rows = t.rows or []
         shape_ok = len(rows) == len(b.rows) and all(len(rows[i]) == len(r.cells) for i, r in enumerate(b.rows))
+        b.flags = [f for f in b.flags if f.code != "table_shape" or f.resolved]     # judged again on this answer
         if not shape_ok:
             b.flags.append(Flag(code="table_shape", severity=Severity.blocker, agent=actor,
                                 message="translated table does not match the source table's rows and cells"))

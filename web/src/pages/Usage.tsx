@@ -13,11 +13,11 @@ const dayLabel = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en
 
 type Bar = { label: string; from: string; cost_usd: number; calls: number };
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({ label, value, hint, dir = "ltr" }: { label: string; value: string; hint?: string; dir?: "ltr" | "auto" }) {
   return (
     <div className="card p-4">
       <div className="text-sm text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold text-slate-900"><bdi dir="ltr">{value}</bdi></div>
+      <div className="mt-1 text-2xl font-semibold text-slate-900"><bdi dir={dir}>{value}</bdi></div>
       {hint && <div className="mt-0.5 text-xs text-slate-500">{hint}</div>}
     </div>
   );
@@ -75,6 +75,42 @@ function niceCeil(v: number): number {
   return 10 * p;
 }
 
+// How much human work the released jobs needed. Counts are shown next to every percentage: samples are small.
+function ReviewWork({ r }: { r: NonNullable<UsageData["review"]> }) {
+  const { t } = useI18n();
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+  const shown = r.rules.reduce((n, x) => n + x.shown, 0), wrong = r.rules.reduce((n, x) => n + x.not_an_error, 0);
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold text-slate-900">{t("coReview")}</h2>
+      <p className="text-sm text-slate-500">{t("coReviewHint", { n: r.jobs })}</p>
+      {r.jobs > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Tile label={t("coActive")} value={r.active_seconds_per_page === null ? "—" : t("coMinutes", { n: (r.active_seconds_per_page / 60).toFixed(1) })}
+            dir="auto" hint={t("coActiveHint", { n: r.timed_jobs })} />
+          <Tile label={t("coEdited")} value={pct(r.blocks_edited, r.blocks)} hint={t("coOf", { a: r.blocks_edited, b: r.blocks })} />
+          <Tile label={t("coActions")} value={(r.actions / r.jobs).toFixed(1)} hint={t("coActionsHint")} />
+          <Tile label={t("coFalse")} value={pct(wrong, shown)} hint={t("coFalseHint", { a: wrong, b: shown })} />
+        </div>
+      )}
+      {r.rules.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <thead className="text-xs text-slate-500"><tr>
+            <th className="py-1 text-start font-medium">{t("coRule")}</th>
+            <th className="px-2 py-1 text-end font-medium">{t("coShown")}</th>
+            <th className="py-1 text-end font-medium">{t("coNotError")}</th>
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {r.rules.map((x) => (
+              <tr key={x.code}><td className="py-1.5">{t(`qc_${x.code}`)}</td><td className="px-2 py-1.5 text-end">{x.shown}</td><td className="py-1.5 text-end">{x.not_an_error}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 export default function Usage() {
   const { t } = useI18n();
   const [days, setDays] = useState<number>(30);
@@ -122,12 +158,14 @@ export default function Usage() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             <Tile label={t("coToday")} value={money(data.tiles.today)} />
             <Tile label={t("coWeek")} value={money(data.tiles.week)} />
             <Tile label={t("coMonth")} value={money(data.tiles.month)} />
             <Tile label={t("coPerPage")} value={data.per_page_usd === null ? "—" : money(data.per_page_usd)}
               hint={t("coPerPageHint", { n: data.pages })} />
+            {data.loops && <Tile label={t("coLoops")} value={money(data.loops.cost_usd)}
+              hint={t("coLoopsHint", { p: Math.round((data.loops.share ?? 0) * 100) })} />}
           </div>
           {allFree && <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("coMockHint")}</div>}
 
@@ -220,6 +258,8 @@ export default function Usage() {
             </section>
           </div>
 
+          {data.review && <ReviewWork r={data.review} />}
+
           <section className="card overflow-hidden">
             <h2 className="px-5 pt-5 font-semibold text-slate-900">{t("coTopJobs")}</h2>
             {data.top_jobs.length === 0 ? <p className="px-5 pb-5 pt-2 text-sm text-slate-500">{t("coEmpty")}</p> : (
@@ -230,6 +270,7 @@ export default function Usage() {
                     <th className="px-3 py-2 text-start font-medium">{t("coStartedBy")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("usStatus")}</th>
                     <th className="px-3 py-2 text-end font-medium">{t("coPages")}</th>
+                    {data.loops && <th className="px-3 py-2 text-end font-medium">{t("coLoops")}</th>}
                     <th className="px-5 py-2 text-end font-medium">{t("coCost")}</th>
                   </tr></thead>
                   <tbody className="divide-y divide-slate-100">
@@ -242,6 +283,7 @@ export default function Usage() {
                         <td className="px-3 py-2"><bdi>{j.by}</bdi></td>
                         <td className="px-3 py-2"><StatusChip status={j.status} /></td>
                         <td className="px-3 py-2 text-end">{j.pages ?? "—"}</td>
+                        {data.loops && <td className="px-3 py-2 text-end"><bdi dir="ltr">{j.loop_usd ? money(j.loop_usd) : "—"}</bdi></td>}
                         <td className="px-5 py-2 text-end font-medium"><bdi dir="ltr">{money(j.cost_usd)}</bdi></td>
                       </tr>
                     ))}

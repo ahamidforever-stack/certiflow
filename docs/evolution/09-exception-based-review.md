@@ -92,8 +92,8 @@ accept, reject, re-run, auto-fix) the checks run again on the changed blocks (Ph
 closes itself; a broken one appears at once. This removes most Resolve clicks without any AI.
 
 AI QA findings cannot be re-checked for free. Rule: if the block text changed after the finding, a **targeted QA
-re-check** of only that block runs (one small call, Phase 10); if the finding is not reported again it becomes
-`superseded`. Until Phase 10, AI QA findings on edited blocks are marked "text changed since this finding" and
+re-check** of only that block runs (one small call, Phase 14); if the finding is not reported again it becomes
+`superseded`. Until Phase 14, AI QA findings on edited blocks are marked "text changed since this finding" and
 non-blocker ones stop interrupting.
 
 ### 2.3 Policy table (data, not code)
@@ -110,7 +110,7 @@ non-blocker ones stop interrupting.
 | `leftover_source_script` | ai_fix | targeted fix | 1 | decision | decision |
 | `low_confidence`, `illegible` (intake) | judgement | — | — | decision ("check the source reading"), grouped per page | decision |
 | `covered_by_stamp` | info | — | — | disclosure | summary |
-| AI QA blocker (meaning, omission, negation) | judgement | **no automatic rewrite**; Phase 10 prepares a proposal | — | blocker | blocker |
+| AI QA blocker (meaning, omission, negation) | judgement | **no automatic rewrite**; Phase 14 prepares a proposal | — | blocker | blocker |
 | AI QA major/minor | judgement / info | — | — | decision for major, summary for minor | by severity |
 | term adherence (Phase 9) | ai_fix | targeted fix with the confirmed term | 1 | decision | decision |
 
@@ -212,5 +212,5 @@ History of all checks and changes                    [Show]
 |---|---|---|
 | Issue states, policy table, deterministic re-check as state, auto-close, dedupe, grouping, group decisions, override semantics, punctuation auto-fix, auto-accept of low-risk changes, quality summary, readiness change, approval confirmation of open decisions, interaction counter | **7** | Pure code + UI, no AI cost; fixes the daily pain now; builds on Phase 7 re-validation |
 | Loop policy (ai_fix codes only, per-issue attempts, progress check, escalate), calibration with `recheck`, metrics (FP, retries, active time, clicks), critical-escape measurement in lab | **8** | Needs the lab and baseline; directly cuts loop cost |
-| AI-assisted correction of judgement items as proposals ("Fix with AI", grouped), targeted QA re-check to close AI findings, pre-computed proposal for AI QA blockers | **10** | Uses the proposal machinery |
-| Policy tuning from data (thresholds, which codes auto-fix), risk-based ordering, cross-document checks in the same engine, rule fixes from FP data | **12** | Needs weeks of real data |
+| AI-assisted correction of judgement items as proposals ("Fix with AI", grouped), targeted QA re-check to close AI findings, pre-computed proposal for AI QA blockers | **14** | Uses the proposal machinery |
+| Policy tuning from data (thresholds, which codes auto-fix), risk-based ordering, cross-document checks in the same engine, rule fixes from FP data | **15** | Needs weeks of real data |

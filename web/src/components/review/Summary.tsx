@@ -49,6 +49,7 @@ export default function Summary({ jobId, summary, blocks, editable, dirtyIds, se
             {d.fixed > 0 && <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{t("qsFixed", { n: d.fixed })}</li>}
             {d.overridden > 0 && <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-slate-400" />{t("qsOverridden", { n: d.overridden })}</li>}
           </ul>
+          {summary.time_counted && <p className="mt-2 text-xs text-slate-500">{t("qsTimeCounted")}</p>}
         </section>
 
         {/* readiness: only blockers (and unsaved edits) stand between the document and approval */}

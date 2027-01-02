@@ -1,10 +1,28 @@
 # 04. Roadmap: phase by phase, each with a real result for the office
 
+Revision 4 (2027-01-02): new order, agreed with the owner, after merging the ideas of the "Phases 6-9" handover package.
+
+| Phase now | Number before revision 4 | In the handover package |
+|---|---|---|
+| 8 Loop stop and free measurements | 8 (without the paid runs) | - |
+| 9 Instructions and document types | 9 | 8 playbooks |
+| 10 Names from ID documents | new | 9 names |
+| 11 Translation Memory and knowledge | 11 | 6 translation memory |
+| 12 Learning from corrections | new | 7 learning from corrections |
+| 13 Receiving authorities | new | 9 authority rules |
+| 14 Copilot | 10 | - |
+| 15 Smart checks, risk, cost tuning | 12 | - |
+| 16 Advanced, and the paid comparison with direct Claude | 13 + paid part of 8 | - |
+
+**Current go-ahead: Phases 8 to 10**, then a pause while the office tries them. Differences from the package: TM entries
+need approval before reuse (D2, D5); names are flagged, never replaced silently; existing clients, access groups and
+client terms are reused. Building and testing use the mock client ($0).
+
 Revision 3 (2026-11-30): **exception-based review** added (09): Phase 7 gains the issue engine and quality summary
-(no AI cost), Phase 8 the loop policy and intervention metrics, Phase 10 AI-assisted fixes for judgement items,
-Phase 12 policy tuning. Revision 2, after the owner's review. Changes from revision 1: Phase 7 split into **7 (release safety)**
+(no AI cost), Phase 8 the loop policy and intervention metrics, Phase 14 AI-assisted fixes for judgement items,
+Phase 15 policy tuning. Revision 2, after the owner's review. Changes from revision 1: Phase 7 split into **7 (release safety)**
 and **8 (baseline and cost lab)**; cost work starts in Phase 8, not at the end; Copilot covers before / during /
-after translation (Phases 9 and 10); stamp rights deny-by-default; acceptance criteria and definition of done for
+after translation (Phases 9 and 14); stamp rights deny-by-default; acceptance criteria and definition of done for
 every phase; coverage matrix for traceability and knowledge.
 
 Phase numbers continue the project's numbering (Phases 1-6 are done). One branch per phase from `main`
@@ -16,26 +34,31 @@ Phase numbers continue the project's numbering (Phases 1-6 are done). One branch
 flowchart LR
   P7[7 Release safety] --> P9[9 Instructions before translation]
   P8[8 Baseline and cost lab] --> P9
-  P7 --> P10[10 Copilot during and after translation]
-  P9 --> P10
+  P7 --> P14[14 Copilot during and after translation]
+  P9 --> P10[10 Names from ID documents]
+  P10 --> P11
+  P11 --> P12[12 Learning from corrections]
+  P12 --> P13[13 Receiving authorities]
+  P13 --> P14
   P8 --> P11[11 Translation Memory and knowledge]
   P9 --> P11
-  P10 --> P12[12 Smart checks, risk and cost tuning]
-  P11 --> P12
-  P12 --> P13[13 Advanced, only on evidence]
+  P14 --> P15[15 Smart checks, risk and cost tuning]
+  P11 --> P15
+  P15 --> P16[16 Advanced, only on evidence]
 ```
-
-Phases 7 and 8 can run in parallel (7 is code only; 8 is mostly evaluation tooling and paid runs under a cap).
 
 | Phase | Size | What the office sees | Proof (measured) |
 |---|---|---|---|
 | 7 Release safety and exception-based review | M (2-3 wk, two PRs) | Every edit re-checked; fixed issues close themselves; a short quality summary with grouped decisions instead of long issue lists; approval locks the exact text; personal stamp only by its owner | Interventions and clicks per document on replayed jobs vs today; a bad edit blocks approval |
 | 8 Baseline and cost lab | M (1-2 wk + office time) | Report: CertiFlow vs direct Claude on quality, cost, time, review effort; loops fix only what they can and stop when there is no progress | Baseline table incl. intervention metrics in 07; loop waste removed |
 | 9 Instructions before translation | M (1-2 wk) | Job notes and saved office/client rules reach the AI | Instruction followed on lab cases; term check |
-| 10 Copilot during and after | L (3 wk) | Pause, add an instruction, resume; select text/page/table, get a checked proposal, accept/reject; "Fix with AI" on decision cards | Review time and interventions vs Phase 8 baseline on real jobs |
+| 10 Names from ID documents | M | Names read from the passport or ID, confirmed by the translator; any difference is flagged | Name findings on test documents; real files later |
+| 14 Copilot during and after | L (3 wk) | Pause, add an instruction, resume; select text/page/table, get a checked proposal, accept/reject; "Fix with AI" on decision cards | Review time and interventions vs Phase 8 baseline on real jobs |
 | 11 Translation Memory and knowledge | L (3 wk) | Approved sentences and terms reused, with source shown; knowledge approved separately | TM hit rate, cost and review time on repeated document types |
-| 12 Smart checks, risk, cost tuning | M-L (2-3 wk) | Name/term/cross-document checks; risky blocks first; cheaper default pipeline; issue policy tuned from real data | Cost, interventions and quality vs Phase 8 baseline |
-| 13 Advanced | per item | Historical import, templates, semantic search, other providers | Own benchmark before each item starts |
+| 12 Learning from corrections | M | Report of corrections; repeated term corrections become proposals | Corrections per page over time |
+| 13 Receiving authorities | S-M | Stamp kind, source pages and reviewer notes per authority | Wrong stamp refused |
+| 15 Smart checks, risk, cost tuning | M-L (2-3 wk) | Name/term/cross-document checks; risky blocks first; cheaper default pipeline; issue policy tuned from real data | Cost, interventions and quality vs Phase 8 baseline |
+| 16 Advanced | per item | Historical import, templates, semantic search, other providers | Own benchmark before each item starts |
 
 Sizes are rough estimates for one developer with Claude Code, not commitments.
 
@@ -124,7 +147,7 @@ stamp cards explain "only the owner can use this stamp". **AI.** No change to ac
    overlay, classification, grouping (rule + normalised token; per page for intake readings), deduplication of AI QA
    findings that repeat deterministic ones.
 2. Deterministic findings as state (09 §2.2): re-validation sets `fixed`/`auto_resolved` with evidence; AI QA findings
-   on changed blocks marked "text changed since this finding" (closure by re-check comes in Phase 10).
+   on changed blocks marked "text changed since this finding" (closure by re-check comes in Phase 14).
 3. Deterministic auto-fix for the classes approved in D9; history actor `autofix`; re-validated.
 4. Material-change classifier (figures, identifiers, glossary names, negation words from `profiles/data`, category,
    similarity) and auto-accept of the rest (D10).
@@ -166,7 +189,11 @@ function; `review.exception_mode=false` restores today's checklist and plain fla
 
 ---
 
-## Phase 8: Baseline and cost lab (P0)
+## Phase 8: Loop stop, measurements and cost lab (P0)
+
+**Split in revision 4.** 8.1 (first PR, free): loop policy (task 2) and loop cost on the Costs page. 8.2 (free): the
+other measurements (effort, review time, calibration, `recheck`). The **paid** runs (direct Claude baseline, prompt
+activation, experiments; AC8.1-AC8.3, AC8.5) moved to Phase 16 and need explicit approval.
 
 **Objective.** Measure where CertiFlow stands — quality, AI cost, processing time and human review effort — against
 direct Claude use, and remove the cost waste already proven (08).
@@ -237,7 +264,13 @@ no approval and no documents.
 
 ---
 
-## Phase 9: Instructions before translation (P1)
+## Phase 9: Instructions before translation and document types (P1)
+
+**Added in revision 4: document types.** Data files with the office's wording, first for 5 types: birth certificate,
+Emirates ID, passport, medical report, attestation page. The user picks the type, or keywords detect it; an unknown type
+behaves as today. Standard labels for known fields; a missing required field raises a finding. Later: the other types,
+detection by AI. AC9.7: an unknown type sends the same requests as before. AC9.8: a missing required field is flagged.
+Needs the office's approved wording before real use (provisional wording until then).
 
 **Objective.** The translator controls the AI **before** translation; the office stores its rules once.
 
@@ -271,76 +304,38 @@ the rules used. **AI.** No new agent; prompt v-next only if a system sentence is
 
 ---
 
-## Phase 10: Copilot during and after translation (P1)
+## Phase 10: Names from ID documents (P1)
 
-**Objective.** Keep the flexibility of chatting with Claude inside a controlled workspace: instructions during
-translation with safe interruption, and scoped, checked, reversible changes after translation.
+**Objective.** A person's name in the translation matches their passport or ID, and is the same everywhere.
 
-### During translation
+**Result for the office.**
+- New Job: an optional "Identity references" upload (passport, Emirates ID). These files are read, not translated.
+- The glossary step shows each name with its source (passport, printed in the document, not verified). The translator
+  confirms or edits it.
+- A name that differs from the confirmed spelling raises a finding. **The system never changes a name silently.**
 
-What can and cannot happen:
-- A model call that is already running **cannot be changed**. It finishes (or is cancelled at the network level and
-  its result discarded).
-- New instructions take effect at the **next unit boundary** (a unit = up to 40 blocks / 20 pages, existing).
-- Blocks already translated are **not** silently changed. When the run ends, the system offers "apply the new
-  instruction to the N blocks translated before it" as a Copilot proposal (see after translation).
+**Tasks (first version).** MRZ parser with ICAO 9303 check digits (pure code); `id_extract` agent for the printed
+name; names table in the glossary step; deterministic name check in `validation`; release keeps the references out of
+the package. References are stored, kept and deleted like source documents. No name, number or MRZ line in logs or events.
 
-Mechanics:
-1. **Per-unit checkpoint** (prerequisite, fixes the SPEC §5.5 mismatch, 08 C10): `steps.translate` saves after each
-   unit; resume skips finished units.
-2. **Pause / resume / cancel**: job control flag checked between units and between stages. `paused` and `cancelled`
-   statuses; resume continues from the last checkpoint; cancel keeps finished work, stops spending, and the job can be
-   retried or reviewed as far as it got (unfinished blocks flagged `not_translated` blocker).
-3. **Instruction queue**: `POST /api/jobs/{id}/instructions` while running; stored with `effective_from_unit`; the
-   composer adds it to later units; audit records which units used it.
-
-### After translation (review)
-
-- Scopes: selected text (within a block), block, several blocks, table cell, page, document, all documents of the job.
-- Tools (03 §5, existing agents only): `retranslate`, `improve_wording`, `review_meaning`, `ask` (read-only),
-  `check_terms` (no model), later `unify_terms`, `find_missing`, `review_table`.
-- Every change tool returns a **Proposal** computed on a copy: diff per block, validation result per block, cost.
-  Nothing changes until accept (all / some / none). Accept applies through `review.py`, history
-  `source="proposal:<id>"`; validation re-runs; approval superseded (Phase 7).
-- Stale proposals (block edited since) are refused per block.
-- Existing `rerun` endpoint routed through the same code path; `assist` kept.
-- **Trace view** per block: source page + highlighted bbox, history with actor, model and prompt version (from
-  `HistoryEntry.source` → audit), TM/term references once Phase 11 exists.
-- Operating modes = job setting `automated | assisted | interactive` changing only defaults (where the job pauses,
-  which steps run automatically). One engine.
-
-**DB.** `proposals` (ids, status, numbers; texts in the job folder). **API.** job control (pause/resume/cancel),
-running instructions, `/copilot`, proposals accept/reject. **UI.** Job page: pause/resume/cancel + "add instruction";
-Review: Copilot panel (scope chips, tool menu, instruction box, diff, accept/reject, validation badges, cost
-estimate), trace view. EN + AR, RTL diff.
+**Later.** Cases that link all jobs of a family or company; transliteration table per language pair.
 
 **Acceptance criteria.**
-- AC10.1 Killing a worker in the middle of translation and resuming re-translates only unfinished units (test).
-- AC10.2 Pause takes effect at the next unit boundary; resume continues; cancel stops further model calls (MockClient
-  call count test) and leaves the job reviewable or retryable.
-- AC10.3 An instruction added during translation appears in the requests of later units only; the proposal for
-  earlier units is offered at the end.
-- AC10.4 A proposal never changes the document before accept (test); partial accept works; stale blocks refused.
-- AC10.5 Every accepted change has history with its proposal id, is re-validated, and supersedes approval.
-- AC10.6 All tools work from every scope they declare, in EN and AR UI (Playwright: select page → retranslate →
-  accept → approve).
-- AC10.7 Tools cannot approve, release, change stamps, or reach other jobs (tests on the registry and API).
-- AC10.8 Review time per page measured on at least 5 real jobs and compared with the Phase 8 baseline (reported as
-  measured, whatever the result).
-- AC10.9 Decision cards offer "Fix with AI" for a whole group: a proposal for all members, re-validated; accepting it
-  closes the findings that now pass, as `fixed`.
-- AC10.10 An AI QA finding on a changed block is re-checked by a targeted QA call on that block only; if not reported
-  again it becomes `superseded` (test with MockClient: one call, one block).
-- AC10.11 AI QA blockers about meaning get a prepared proposal during the pipeline (bounded by the policy), never an
-  automatic rewrite.
+- AC10.1 MRZ: specimen lines parse; one misread character is corrected only when exactly one candidate passes.
+- AC10.2 A translation with another spelling than the confirmed one gets a finding; the text is not changed.
+- AC10.3 Without references and with the flag off, requests and outputs are the same as before.
+- AC10.4 References never appear in the release package; purging the job deletes them (tests).
 
-**Phase DoD.** Common DoD + the office used pause/instruction and Copilot on real jobs; numbers in 07.
-**Rollback.** Copilot panel and job control behind flags; old Helper and rerun stay. **Risks.** Bulk accept (R9),
-document-wide cost (estimate shown before running).
+**Needs from the office.** Preferred spelling of common names. **Paid?** Building and tests: no. The accuracy of reading
+real passports is only known from real files.
+**Rollback.** `names.enabled=false`. **Risks.** Personal data of ID documents; wrong reading (the human confirms).
 
 ---
 
 ## Phase 11: Translation Memory and organisational knowledge (P1)
+
+**First version (revision 4):** exact matches, and sentences where only figures or dates differ. Similar sentences and
+the archive import come later.
 
 **Objective.** Turn approved work into a reusable, provider-independent asset, under the owner's conditions for
 storing approved translations (D5: accepted in principle with confidentiality, encryption, access control, isolation,
@@ -389,7 +384,115 @@ terms scope, purge/retention integration, metrics (`tm_prefill` event, hit rate 
 
 ---
 
-## Phase 12: Smart checks, risk focus and cost tuning (P1)
+## Phase 12: Learning from corrections (P1)
+
+**Objective.** Corrections by certified translators become numbers and proposed rules.
+
+**Tasks (first version).** At release, compare the AI text with the approved text (from `history`); categories by rules
+(figure, name, punctuation, terminology...); report per document type and agent; a term corrected the same way 3 times
+in at least 2 jobs becomes a **proposal** for the terminology, which an admin accepts or rejects.
+
+**Later (needs paid runs).** AI classification, prompt changes proposed from corrections, evaluation with replay cases.
+
+**Acceptance criteria.**
+- AC12.1 A failure while collecting corrections never fails a release (test); running it twice creates no duplicates.
+- AC12.2 Nothing changes the pipeline without a recorded human decision.
+- AC12.3 Correction text follows the job's retention and never appears in logs; no ranking of people.
+
+**Rollback.** `quality.enabled=false`.
+
+---
+
+## Phase 13: Receiving authorities (P1)
+
+**Objective.** The requirements of the authority that receives the translation are applied and checked.
+
+**Tasks (first version).** One data file per authority: required stamp kind, source pages attached or not, notes for the
+reviewer. The stamp rule is checked at job creation and at release. Only files confirmed by the office can be selected.
+
+**Later.** Date and digit format, name order, page marking, declaration wording.
+
+**Acceptance criteria.**
+- AC13.1 No authority selected = the same output as today.
+- AC13.2 A stamp of the wrong kind is refused at creation and again at release.
+- AC13.3 A file with an unconfirmed value cannot be selected.
+
+**Needs from the office.** The confirmed requirements of each authority. We never invent them. This phase can move to
+right after Phase 10 if the office provides them early.
+**Rollback.** `authorities.enabled=false`.
+
+---
+
+## Phase 14: Copilot during and after translation (P1)
+
+**Objective.** Keep the flexibility of chatting with Claude inside a controlled workspace: instructions during
+translation with safe interruption, and scoped, checked, reversible changes after translation.
+
+### During translation
+
+What can and cannot happen:
+- A model call that is already running **cannot be changed**. It finishes (or is cancelled at the network level and
+  its result discarded).
+- New instructions take effect at the **next unit boundary** (a unit = up to 40 blocks / 20 pages, existing).
+- Blocks already translated are **not** silently changed. When the run ends, the system offers "apply the new
+  instruction to the N blocks translated before it" as a Copilot proposal (see after translation).
+
+Mechanics:
+1. **Per-unit checkpoint** (prerequisite, fixes the SPEC §5.5 mismatch, 08 C10): `steps.translate` saves after each
+   unit; resume skips finished units.
+2. **Pause / resume / cancel**: job control flag checked between units and between stages. `paused` and `cancelled`
+   statuses; resume continues from the last checkpoint; cancel keeps finished work, stops spending, and the job can be
+   retried or reviewed as far as it got (unfinished blocks flagged `not_translated` blocker).
+3. **Instruction queue**: `POST /api/jobs/{id}/instructions` while running; stored with `effective_from_unit`; the
+   composer adds it to later units; audit records which units used it.
+
+### After translation (review)
+
+- Scopes: selected text (within a block), block, several blocks, table cell, page, document, all documents of the job.
+- Tools (03 §5, existing agents only): `retranslate`, `improve_wording`, `review_meaning`, `ask` (read-only),
+  `check_terms` (no model), later `unify_terms`, `find_missing`, `review_table`.
+- Every change tool returns a **Proposal** computed on a copy: diff per block, validation result per block, cost.
+  Nothing changes until accept (all / some / none). Accept applies through `review.py`, history
+  `source="proposal:<id>"`; validation re-runs; approval superseded (Phase 7).
+- Stale proposals (block edited since) are refused per block.
+- Existing `rerun` endpoint routed through the same code path; `assist` kept.
+- **Trace view** per block: source page + highlighted bbox, history with actor, model and prompt version (from
+  `HistoryEntry.source` → audit), TM/term references once Phase 11 exists.
+- Operating modes = job setting `automated | assisted | interactive` changing only defaults (where the job pauses,
+  which steps run automatically). One engine.
+
+**DB.** `proposals` (ids, status, numbers; texts in the job folder). **API.** job control (pause/resume/cancel),
+running instructions, `/copilot`, proposals accept/reject. **UI.** Job page: pause/resume/cancel + "add instruction";
+Review: Copilot panel (scope chips, tool menu, instruction box, diff, accept/reject, validation badges, cost
+estimate), trace view. EN + AR, RTL diff.
+
+**Acceptance criteria.**
+- AC14.1 Killing a worker in the middle of translation and resuming re-translates only unfinished units (test).
+- AC14.2 Pause takes effect at the next unit boundary; resume continues; cancel stops further model calls (MockClient
+  call count test) and leaves the job reviewable or retryable.
+- AC14.3 An instruction added during translation appears in the requests of later units only; the proposal for
+  earlier units is offered at the end.
+- AC14.4 A proposal never changes the document before accept (test); partial accept works; stale blocks refused.
+- AC14.5 Every accepted change has history with its proposal id, is re-validated, and supersedes approval.
+- AC14.6 All tools work from every scope they declare, in EN and AR UI (Playwright: select page → retranslate →
+  accept → approve).
+- AC14.7 Tools cannot approve, release, change stamps, or reach other jobs (tests on the registry and API).
+- AC14.8 Review time per page measured on at least 5 real jobs and compared with the Phase 8 baseline (reported as
+  measured, whatever the result).
+- AC14.9 Decision cards offer "Fix with AI" for a whole group: a proposal for all members, re-validated; accepting it
+  closes the findings that now pass, as `fixed`.
+- AC14.10 An AI QA finding on a changed block is re-checked by a targeted QA call on that block only; if not reported
+  again it becomes `superseded` (test with MockClient: one call, one block).
+- AC14.11 AI QA blockers about meaning get a prepared proposal during the pipeline (bounded by the policy), never an
+  automatic rewrite.
+
+**Phase DoD.** Common DoD + the office used pause/instruction and Copilot on real jobs; numbers in 07.
+**Rollback.** Copilot panel and job control behind flags; old Helper and rerun stay. **Risks.** Bulk accept (R9),
+document-wide cost (estimate shown before running).
+
+---
+
+## Phase 15: Smart checks, risk focus and cost tuning (P1)
 
 **Objective.** Use the baseline to make review more focused and the pipeline cheaper, with proof.
 
@@ -404,11 +507,11 @@ review order; lab experiments: rule-first Formatter (C5), merged proofreader+QA 
 depth, no-vision intake on native PDFs (C8). Quality numbers on Costs page.
 
 **Acceptance criteria.**
-- AC12.1 Each switched change has an A/B result on the lab in 07 meeting 05 §6.
-- AC12.2 Cost per page on the lab set lower than the Phase 8 baseline with no metric below threshold.
-- AC12.3 Consistency checks never change text; false-positive rate measured.
-- AC12.4 `golden run` (exact Builder rebuild) still passes with the rule-first Formatter.
-- AC12.5 Each policy change shows lower interventions per document on the lab set and real jobs with **no increase in
+- AC15.1 Each switched change has an A/B result on the lab in 07 meeting 05 §6.
+- AC15.2 Cost per page on the lab set lower than the Phase 8 baseline with no metric below threshold.
+- AC15.3 Consistency checks never change text; false-positive rate measured.
+- AC15.4 `golden run` (exact Builder rebuild) still passes with the rule-first Formatter.
+- AC15.5 Each policy change shows lower interventions per document on the lab set and real jobs with **no increase in
   critical errors escaping validation**.
 
 **Phase DoD.** Common DoD + office agrees with the new default. **Rollback.** Every change is a setting or a
@@ -416,7 +519,7 @@ prompt/model version.
 
 ---
 
-## Phase 13: Advanced intelligence (P2/P3, only on evidence)
+## Phase 16: Advanced intelligence (P2/P3, only on evidence)
 
 | Item | Start when | Acceptance criteria | Definition of done |
 |---|---|---|---|
@@ -424,6 +527,7 @@ prompt/model version.
 | Template recognition | > 30 % of jobs share a document type and TM misses their fixed text | Never forces a template; deviations flagged; precision measured | Recognition accuracy on a labelled set recorded |
 | Semantic search | Fuzzy recall measured as insufficient on > 50k segments | Recall gain on a labelled set; local embeddings (no new data sharing) | PostgreSQL deployments only, flag-controlled |
 | Other providers | Lab shows better quality per total cost **and** office approves data handling (D4) | 05 §6 criteria on the lab set | Adapter behind `LLMClient`, translator step only |
+| Paid comparison with direct Claude (from Phase 8) | Owner approves the budget (D6) | AC8.1-AC8.3, AC8.5 | Baseline table and spend recorded in 07 |
 | Multi-tenant SaaS | Business decision to sell to other offices | Separate plan | — |
 
 ---
@@ -432,14 +536,14 @@ prompt/model version.
 
 | Area | Where it is covered |
 |---|---|
-| **Source traceability** | Exists: `source_page`, `bbox`, history. Ph 7: history links to the audit call (model, prompt version), approval hash. Ph 8: intake v4 activated (bboxes). Ph 10: trace view, proposal ids. Ph 11: TM origin links. |
+| **Source traceability** | Exists: `source_page`, `bbox`, history. Ph 7: history links to the audit call (model, prompt version), approval hash. Ph 8: intake v4 activated (bboxes). Ph 14: trace view, proposal ids. Ph 11: TM origin links. |
 | **Legal knowledge management** | Ph 9: office/client/doc-type rules (versioned, approved). Ph 11: terminology (client + office), TM, approved examples, knowledge screen. Not legal advice. |
-| **Translation Memory** | Ph 11 (exact, normalized, fuzzy reference); Ph 13 historical import and semantic search on evidence. |
-| **Controlled human feedback** | Ph 8: edit effort and correction report from history; flag resolution categories. Ph 11: knowledge approval separate from document approval. Ph 12: findings become checks or prompt versions via the lab. |
-| **Organisational knowledge accumulation** | Ph 9 rules, Ph 11 TM + terms + knowledge queue, Ph 8 growing golden set, Ph 12 checks. All stored as office data, independent of the AI provider. |
-| **Exception-based review** | Ph 7.2: states, auto-close by re-check, grouping, auto-fix, auto-accept, quality summary. Ph 8: loop policy, metrics, calibration. Ph 10: Fix with AI, targeted re-check. Ph 12: tuning. Design: 09. |
-| **Copilot before / during / after** | Before: Ph 9. During: Ph 10 (checkpoints, pause/resume/cancel, instruction queue). After: Ph 10 (scoped tools, proposals, revalidation). |
-| **Cost** | Ph 8 analysis + first fixes + budget guard; Ph 11 TM reuse; Ph 12 tuning. |
+| **Translation Memory** | Ph 11 (exact, normalized, fuzzy reference); Ph 16 historical import and semantic search on evidence. |
+| **Controlled human feedback** | Ph 8: edit effort and correction report from history; flag resolution categories. Ph 11: knowledge approval separate from document approval. Ph 15: findings become checks or prompt versions via the lab. |
+| **Organisational knowledge accumulation** | Ph 9 rules, Ph 11 TM + terms + knowledge queue, Ph 8 growing golden set, Ph 15 checks. All stored as office data, independent of the AI provider. |
+| **Exception-based review** | Ph 7.2: states, auto-close by re-check, grouping, auto-fix, auto-accept, quality summary. Ph 8: loop policy, metrics, calibration. Ph 14: Fix with AI, targeted re-check. Ph 15: tuning. Design: 09. |
+| **Copilot before / during / after** | Before: Ph 9. During: Ph 14 (checkpoints, pause/resume/cancel, instruction queue). After: Ph 14 (scoped tools, proposals, revalidation). |
+| **Cost** | Ph 8 analysis + first fixes + budget guard; Ph 11 TM reuse; Ph 15 tuning. |
 
 ## Smallest valuable release
 

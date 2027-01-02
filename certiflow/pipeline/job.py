@@ -211,18 +211,27 @@ class Job:
             self.event("stage_done", stage="proofread", document=doc_id, changes=len(changes))
         issues = steps.qa(ctx, doc)
         loops = 0
-        while loops < self.settings.pipeline.qa_max_loops:
-            blockers = [i for i in issues if i.severity == "blocker" and i.id]
-            if not blockers:
+        from ..issues import FixLoop
+        policy = FixLoop() if self.settings.pipeline.fix_loop_policy else None
+        while True:
+            # the policy is asked once more after the last round, so blocks that came back unfixed are on record
+            fixes: dict[str, list[str]] = policy.next_fixes(doc) if policy else {}
+            if policy is None:
+                for i in issues:
+                    if i.severity == "blocker" and i.id:
+                        fixes.setdefault(i.id, []).append(
+                            f"{i.code}: {i.message}" + (f" (fix: {i.suggested_fix})" if i.suggested_fix else ""))
+            if not fixes or loops >= self.settings.pipeline.qa_max_loops:
                 break
             loops += 1
-            fixes: dict[str, list[str]] = {}
-            for i in blockers:
-                fixes.setdefault(i.id, []).append(f"{i.code}: {i.message}" + (f" (fix: {i.suggested_fix})" if i.suggested_fix else ""))
+            ctx.loop = loops
             self.event("qa_loop", document=doc_id, loop=loops, blocks=sorted(fixes))
             steps.translate(ctx, doc, only=set(fixes), fix_requests=fixes)
             steps.proofread(ctx, doc, only=set(fixes))
             issues = steps.qa(ctx, doc, only=set(fixes)) + [i for i in issues if i.id not in fixes]
+        ctx.loop = 0
+        if policy and policy.stopped:
+            self.event("qa_loop_stopped", document=doc_id, blocks=sorted(policy.stopped))
         if self.settings.pipeline.exception_review:
             from .. import issues as issue_policy, validation
             fixed = issue_policy.autofix(doc)      # typography only; closes those findings with evidence

@@ -140,6 +140,8 @@ def test_full_job_lifecycle(web, src_pdf):
     assert d.status_code == 200 and d.content[:4] == b"%PDF"
     assert c.get(f"/api/jobs/{jid}/files/..%2F..%2Fjob.json").status_code == 404
     assert j["approved_at"] and j["cost_usd"] == 0.0           # mock client costs nothing
+    review = client(app, "admin").get("/api/admin/usage?days=7").json()["review"]      # stored at release
+    assert review["jobs"] == 1 and review["blocks"] > 0 and review["blocks_edited"] == 0
     # admin sees every job; the list shows it
     assert any(x["id"] == jid for x in client(app, "admin").get("/api/jobs").json())
     # SSE: replays progress and ends with the final status; never carries document text

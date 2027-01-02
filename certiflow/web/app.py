@@ -155,6 +155,7 @@ class ChangeGroupIn(BaseModel):
 
 class ActivityIn(BaseModel):
     clicks: int = 0                         # review-screen actions since the last report (numbers only)
+    seconds: int = 0                        # active seconds since the last report
 
 
 class RerunIn(BaseModel):
@@ -1177,8 +1178,9 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
     def _summary(doc) -> dict:
         from .. import issues
         from ..profiles import get_profile
-        return issues.summary(doc, get_profile(doc.target_language).negation_words)
-
+        from ..settings import load
+        return {**issues.summary(doc, get_profile(doc.target_language).negation_words),
+                "time_counted": load().pipeline.measure_review_time}
 
     @app.get("/api/jobs/{job_id}/audit")
     def audit_log(job_id: str, u: User = Depends(current_user)):
@@ -1382,12 +1384,17 @@ def create_app(cfg: WebConfig | None = None) -> FastAPI:
 
     @app.post("/api/jobs/{job_id}/activity")
     def review_activity(job_id: str, body: ActivityIn, u: User = Depends(current_user), _=Depends(csrf)):
-        """Interaction counter of the review screen (numbers only), for the workload metrics."""
+        """Clicks and active seconds in the review screen, for the workload metrics. Stored per job without the user:
+        this measures the work a document needs, not people (decision D7)."""
+        from ..settings import load
         clicks = max(0, min(int(body.clicks), 10_000))
+        data = {"clicks": clicks}
+        if load().pipeline.measure_review_time and body.seconds > 0:
+            data["seconds"] = min(int(body.seconds), 3600)
         with Session() as s:
             _job_for(s, job_id, u)
-            if clicks:
-                s.add(JobEvent(job_id=job_id, kind="review_activity", data={"by": u.username, "clicks": clicks}))
+            if any(data.values()):
+                s.add(JobEvent(job_id=job_id, kind="review_activity", data=data))
                 s.commit()
         return {"ok": True}
 

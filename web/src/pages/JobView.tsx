@@ -44,6 +44,7 @@ export default function JobView() {
       else if (d.kind === "llm_error") push(t("ev_llm_error", { agent: t(`agent_${d.agent}`) }), d.at, "error");
       else if (d.kind === "stage_done") push(t("ev_stage_done", { stage: t(`sd_${d.stage}`) }) + (d.document ? ` · ${d.document}` : ""), d.at);
       else if (d.kind === "qa_loop") push(t("ev_qa_loop", { n: (d.blocks || []).length }), d.at);
+      else if (d.kind === "qa_loop_stopped") push(t("ev_qa_loop_stopped", { n: (d.blocks || []).length }), d.at);
       else if (d.kind === "glossary_confirmed") push(t("ev_glossary_confirmed"), d.at, "ok");
       else if (d.kind === "approved") push(t("ev_approved", { by: d.by }), d.at, "ok");
       else if (d.kind === "released") push(t("ev_released", { pdf: d.pdf }), d.at, "ok");

@@ -11,6 +11,7 @@ Pure code, no model calls (design: docs/evolution/09-exception-based-review.md).
 * ``material_reasons`` / ``auto_accept``: an AI change that touches figures, identifiers, glossary names, negation
   words, a meaning category, or rewrites a large part, stays for review; the others are accepted automatically and stay
   in the history, where they can still be rejected.
+* ``FixLoop``: which blockers the pipeline may send back to the translator, and when it must stop and ask a person.
 * ``summary``: the quality summary the review screen shows instead of long lists.
 * ``workload``: number of required actions before/after this policy (for the lab replay).
 """
@@ -131,6 +132,49 @@ def decide_group(doc: Document, key: str, user: str, decision: str, reason: str 
         f.resolved, f.outcome, f.resolved_by, f.resolved_at = True, decision, user, _now()
         f.resolution = reason or None
     return len(members)
+
+
+# ------------------------------------------------------------------ fix-loop policy (Phase 8)
+
+def _blockers(b: Block) -> list[Flag]:
+    return [f for f in b.flags if not f.resolved and _sev(f) == "blocker"]
+
+
+def _ai_fixable(f: Flag) -> bool:
+    """Only findings of the code's own checks: a meaning problem reported by the AI reviewer is a human decision."""
+    return f.agent != "qa" and bool(policy()["codes"].get(f.code, {}).get("ai_fix"))
+
+
+class FixLoop:
+    """Decides what one document's fix loop may send back to the translator.
+
+    A finding gets one AI attempt. After an attempt, a block stays in the loop only when it made progress: none of its
+    earlier findings came back and it has fewer blockers than before. Otherwise it goes to the person, because a
+    finding that survives a fix is usually a false alarm, and another attempt rewrites correct text and costs money."""
+
+    def __init__(self) -> None:
+        self._seen: dict[str, set[tuple[str, str]]] = {}    # block -> findings already tried
+        self._count: dict[str, int] = {}                    # block -> blockers before its last attempt
+        self.stopped: list[str] = []                        # blocks handed to the person after a failed attempt
+
+    def next_fixes(self, doc: Document) -> dict[str, list[str]]:
+        """Blocks to fix now, with the problems to quote to the translator. Empty = stop. Counts as an attempt."""
+        out: dict[str, list[str]] = {}
+        for b in doc.blocks:
+            if b.id in self.stopped:
+                continue
+            open_ = _blockers(b)
+            fixable = [f for f in open_ if _ai_fixable(f)]
+            if b.id in self._seen and open_:
+                repeated = any((f.code, _detail(f.message)) in self._seen[b.id] for f in open_)
+                if repeated or len(open_) >= self._count[b.id]:
+                    self.stopped.append(b.id)
+                    continue
+            if fixable:
+                out[b.id] = [f"{f.code}: {f.message}" for f in fixable]
+                self._seen.setdefault(b.id, set()).update((f.code, _detail(f.message)) for f in fixable)
+                self._count[b.id] = len(open_)
+        return out
 
 
 # ------------------------------------------------------------------ deterministic corrections (D9)

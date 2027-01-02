@@ -65,6 +65,8 @@ For real translations, set `CERTIFLOW_LLM=anthropic` and `CERTIFLOW_ANTHROPIC_AP
 ```bash
 pytest -q                       # 65 tests, ~5 min, offline (needs LibreOffice + Tesseract)
 pytest -q tests/test_web.py     # web API only
+                                # running several pytest processes at once: export OMP_THREAD_LIMIT=1 first
+                                # (Tesseract starts 4 threads per process and they slow each other down)
 (cd web && npm run build)       # strict TypeScript check + production build
 (cd web && npm run e2e)         # Playwright walkthrough: upload → glossary → review editor → approve → audit
                                 #   (own server on :8765, mock LLM, throw-away data; first time: npx playwright install chromium)
@@ -298,3 +300,32 @@ Plan and reasons: `docs/evolution/04-roadmap.md` (Phase 7) and `docs/evolution/0
   decisions and needs one confirmation (D11). Strings `qs*`, `qc_*`, `qr_*` in `i18n.editor.ts`.
 - Offline replay: `certiflow lab replay data/jobs/*` prints what the review screen showed before and after the policy.
 - Tests: `tests/test_phase7.py`, `tests/test_phase7_web.py`.
+
+## 10. Phase 8.1: the fix loop stops when it does not help (branch `claude/phase8-loop-stop`)
+
+Why: on the $2.44 job, $0.87 went to two correction rounds for findings that were false alarms
+(`docs/evolution/08-investigation-and-cost.md`).
+
+- `certiflow/issues: FixLoop`, used by `Job.process_document`. A finding is sent back to the translator only if its code
+  has `"ai_fix": true` in `config/issue_policy.json` and the automatic checks raised it. Blockers of the AI reviewer
+  (agent `qa`, meaning) are never rewritten automatically: they wait for the translator.
+- One attempt per finding. A block stays in the loop only with progress: no earlier finding came back **and** it has
+  fewer blockers than before. Otherwise event `qa_loop_stopped {document, blocks}`; the blocker stays open and still
+  blocks approval. `pipeline.qa_max_loops` is the upper limit. Switch: `pipeline.fix_loop_policy` (false = old loop).
+- A `table_shape` finding is judged again on every new translator answer.
+- Cost: audit `llm_call` records carry `loop` (0 = first pass); column `llm_usage.loop` (migration 0009). For older logs
+  the round follows from the event order; `certiflow web init-db` fills in existing rows. Costs page: tile and column
+  "AI correction rounds".
+- Tests: `tests/test_phase8.py` (fast: no OCR, no LibreOffice).
+
+### 8.2 Measurements (free, offline)
+- `certiflow/evaluation/effort.py`: text changed between the `formatted` stage and the final text, actions by people, and
+  how each automatic finding ended. Stored at release in `job_quality` (migration 0010, numbers only, survives file
+  deletion); `init-db` fills in older released jobs. Shown on the Costs page ("Review work").
+- Active review time: the review screen reports seconds with the tab visible and input in the last 60 s, in the
+  `review_activity` event. Stored per job **without the user name**; the screen tells the reviewer. Switch:
+  `pipeline.measure_review_time`.
+- `certiflow lab effort data/jobs/*` and `certiflow lab calibrate data/jobs/*` (false alarms, and errors put in on
+  purpose that the checks miss). Read-only, numbers only.
+- `certiflow web recheck [--job ID] [--dry-run]`: today's checks on jobs that wait for review. Changes findings, never the
+  text. Run it when nobody is reviewing.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposal, revision 3. Waiting for approval. Nothing implemented.** |
+| Status | **Revision 4 (2027-01-02). Phase 7 merged. Phases 8-10 approved by the owner, mock only ($0).** |
 | Date | 2026-11-30 |
 | Based on | `main` at `920edd1` + branch `claude/fix-intake-crop` (`9bd6a86`) |
 | Scope | Discovery, assessment, target architecture, phased roadmap. No application code changed. |
@@ -29,10 +29,16 @@ moves into SPEC/DEVELOPER_GUIDE and the tracker here is updated.
 Labels: **[Fact]** verified in the repository · **[Measured]** from real data on this machine · **[Assumption]** ·
 **[Recommendation]** · **[Decision needed]**.
 
+## Revision 4: new order and the handover package
+
+The ideas of the "Phases 6-9" package were merged and the unfinished phases renumbered: old 10 -> 14, old 12 -> 15,
+old 13 -> 16. New: 10 names, 12 learning, 13 authorities. Table and reasons: top of 04. Older text below was updated to
+the new numbers.
+
 ## Revision 3: exception-based review
 
 Principle: CertiFlow automates the work and shows only the decisions that need the translator's expertise. Design in
-09; placed in Phases 7.2 (no AI cost), 8, 10 and 12; ADR-13 to ADR-16; decisions D9-D11; metrics in 05.
+09; placed in Phases 7.2 (no AI cost), 8, 14 and 15; ADR-13 to ADR-16; decisions D9-D11; metrics in 05.
 
 Main finding: most of today's issue work is avoidable without AI. The API only requires blockers to be cleared, but
 the editor presents every AI change and warning as a to-do, and a fixed problem stays open until someone clicks
@@ -48,7 +54,7 @@ No new agent and no new service: a policy module (`certiflow/issues/`) on top of
 | 1. Investigate the $2.44 job | 08 Part A: all 39 blockers were false positives of old checks; release gate held; $0.87 lost in loops |
 | 2. Phase 7 baseline for quality, cost, time, review effort vs direct Claude | Now **Phase 8** (split out so release safety is not delayed by paid runs); 04, 05 |
 | 3. Cost analysis from the start | 08 Part B (done now, offline) + Phase 8 fixes and experiments |
-| 4. Copilot before / during / after | Before: Phase 9. During: Phase 10 (per-unit checkpoint, pause/resume/cancel, instruction queue). After: Phase 10 (scopes, proposals, revalidation) |
+| 4. Copilot before / during / after | Before: Phase 9. During: Phase 14 (per-unit checkpoint, pause/resume/cancel, instruction queue). After: Phase 14 (scopes, proposals, revalidation) |
 | 5. Coverage of traceability, knowledge, TM, feedback | 04 "Coverage of the owner's key areas" |
 | 6. Personal stamp deny-by-default | D3 decided; Phase 7; ADR-12 |
 | 7. Approved translation storage with conditions | D5 decided; requirements in Phase 11 |
@@ -76,27 +82,30 @@ No new agent and no new service: a policy module (`certiflow/issues/`) on top of
 | Phase | Result for the office | Size | Paid? |
 |---|---|---|---|
 | **7 Release safety + exception-based review** | Every edit re-checked; fixed issues close themselves; quality summary with grouped decisions; low-risk AI changes accepted automatically; approval locks the exact text; personal stamp owner-only | 2-3 wk (2 PRs) | No |
-| **8 Baseline and cost lab** | Report CertiFlow vs direct Claude (quality, cost, time, review effort, interventions); loops fix only what they can and stop without progress; workload numbers on the Costs page | 1-2 wk | Yes, cap $30 (only on approval) |
-| **9 Instructions before translation** | Job notes and saved office/client/doc-type rules reach the AI; term check | 1-2 wk | ≈ $15 |
-| **10 Copilot during and after** | Pause, add an instruction, resume; scoped proposals with diff, accept/reject, re-checked; "Fix with AI" on decision cards; trace view | 3 wk | small |
+| **8 Loop stop, measurements, cost lab** | Report CertiFlow vs direct Claude (quality, cost, time, review effort, interventions); loops fix only what they can and stop without progress; workload numbers on the Costs page | 1-2 wk | No; the paid comparison (cap $30) moved to 16 |
+| **9 Instructions and document types** | Standard wording and required fields for 5 types; job notes and saved office/client/doc-type rules reach the AI; term check | 1-2 wk | ≈ $15 |
+| **10 Names from ID documents** | Names read from the passport or ID, confirmed by the translator, differences flagged | M | No |
+| **14 Copilot during and after** | Pause, add an instruction, resume; scoped proposals with diff, accept/reject, re-checked; "Fix with AI" on decision cards; trace view | 3 wk | small |
 | **11 Translation Memory and knowledge** | Approved sentences and terms reused with origin shown; knowledge approval; storage rules from D5 | 3 wk | small |
-| **12 Smart checks, risk, cost tuning** | Consistency checks, risky blocks first, cheaper default pipeline proven in the lab | 2-3 wk | ≈ $40-60 |
-| **13 Advanced** | Only when its trigger is met (04) | — | — |
+| **12 Learning from corrections** | Correction report; repeated term fixes become proposals | M | No (first version) |
+| **13 Receiving authorities** | Stamp kind, source pages and notes per authority, confirmed by the office | S-M | No |
+| **15 Smart checks, risk, cost tuning** | Consistency checks, risky blocks first, cheaper default pipeline proven in the lab | 2-3 wk | ≈ $40-60 |
+| **16 Advanced** | Only when its trigger is met (04) | — | — |
 
-Phases 7 and 8 can run in parallel. **Smallest valuable release: Phases 7 + 8 + 9.**
+**Smallest valuable release: Phases 7 + 8 + 9.**
 
 **Preserved:** document model and "code applies, history records"; deterministic Builder and release gate; stamp
 per job with no default; versioned prompts with golden promotion; audit without document text; `LLMClient`;
 modular monolith (FastAPI, Celery, LangGraph, PostgreSQL); all current user journeys.
 
 **Avoided:** microservices, vector database, extra agents, new providers, Langfuse, multi-tenant work, template
-recognition — until evidence justifies them (04 Phase 13 triggers).
+recognition — until evidence justifies them (04 Phase 16 triggers).
 
 ## For approval
 
-1. Approve **Phase 7** (no cost) to start.
-2. Approve **Phase 8** and the paid plan **D6** ($30 cap, two steps, each started only on your go-ahead). Phase 7 is approved (2026-11-30) and in progress.
+1. Done: Phase 7 (merged) and the go-ahead for Phases 8-10 (2027-01-02, mock only).
+2. Later, only if wanted: the paid plan **D6** ($30 cap), now in Phase 16.
 3. Answer **D1** (golden cases from the office), **D2**, **D4**, **D7**, **D8**, **D9**, **D10**, **D11** — or accept the
    recommendations in 06.
 
-Nothing will be implemented until you approve.
+No paid run and no phase after 10 starts without the owner's approval.

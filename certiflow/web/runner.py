@@ -77,6 +77,12 @@ def advance(job_id: str, resume: Any = None, cfg: WebConfig | None = None) -> di
         if status == "released":
             appr = json.loads((job_dir(cfg, job_id) / "approval.json").read_text("utf-8"))
             row.approved_at = datetime.fromisoformat(appr["at"])
+            try:
+                from .quality import sync_quality
+                with s.begin_nested():
+                    sync_quality(s, job_id, job_dir(cfg, job_id))
+            except Exception:  # noqa: BLE001 - statistics must never turn a finished release into a failure
+                traceback.print_exc()
         _event(s, job_id, "status", status=status, error=err)
         s.commit()
     return {"status": status, "error": err}

@@ -38,6 +38,8 @@ class PipelineSettings(BaseModel):
     max_parallel_documents: int = 3
     revalidate_on_edit: bool = True         # re-run the deterministic checks after every review change and re-run
     require_approval_hash: bool = True      # release only the exact text that was approved
+    fix_loop_policy: bool = True            # Phase 8: one AI fix per finding, stop without progress (False = old loop)
+    measure_review_time: bool = True        # Phase 8: count active seconds in the review screen, per job
     exception_review: bool = True           # Phase 7.2: auto-fix typography, auto-accept low-risk AI changes
 
 

@@ -98,7 +98,12 @@ def test_group_decisions_changes_and_activity(web, src_pdf):
     from certiflow.web.db import JobEvent, session_factory
     with session_factory(cfg.database_url)() as s:
         ev = [e for e in s.query(JobEvent).filter_by(job_id=jid, kind="review_activity")]
-        assert ev and ev[-1].data == {"by": "translator1", "clicks": 7}
+        assert ev and ev[-1].data == {"clicks": 7}                  # per job, never per person
+    c.post(f"/api/jobs/{jid}/activity", json={"clicks": 0, "seconds": 999_999}, headers=H)
+    c.post(f"/api/jobs/{jid}/activity", json={"clicks": 0, "seconds": -5}, headers=H)
+    with session_factory(cfg.database_url)() as s:
+        ev = [e.data for e in s.query(JobEvent).filter_by(job_id=jid, kind="review_activity")]
+        assert ev == [{"clicks": 7}, {"clicks": 0, "seconds": 3600}]    # one report is capped, nonsense is ignored
 
     # a blocker cannot be closed by a decision without a reason
     doc = Document.model_validate_json((jd / "docs" / "d01.reviewed.json").read_text("utf-8"))

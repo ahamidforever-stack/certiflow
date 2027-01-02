@@ -105,8 +105,13 @@ def _time_forms(f: str) -> set[str]:
     return {f"{m[1]}:{m[2]}", f"{m[1]}.{m[2]}"} if m else set()
 
 
+def _has_number(f: str, text: str) -> bool:
+    """The figure stands in the text as a whole number: 20 is not present in 2026, nor 5 in 15."""
+    return re.search(rf"(?<!\d){re.escape(f)}(?!\d)", text) is not None
+
+
 def _found(f: str, text: str) -> bool:
-    return f in text or f.rstrip(".") in text or any(t in text for t in _time_forms(f))
+    return any(_has_number(x, text) for x in {f, *_time_forms(f)})
 
 
 # "1 hour" and "1st" are written as words in many target languages (ساعة واحدة, الأول), as the approved
@@ -148,7 +153,7 @@ def figures_added(doc: Document) -> list[Finding]:
             s = src.translate(trans)
             s_forms = {tf for f in _FIG.findall(s) for tf in _time_forms(f)}
             added = [f for f in {f.translate(trans) for f in _FIG.findall(tgt.translate(trans))}
-                     if f not in s and f.rstrip(".") not in s and f not in s_forms]
+                     if not _has_number(f, s) and f not in s_forms]
             if added:
                 out.append(Finding(b.id, "figure_added", ", ".join(sorted(added))))
     return out
